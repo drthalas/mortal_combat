@@ -6,9 +6,10 @@
 
 - `../AGENTS.md` — постоянные инструкции для ИИ-агента
 - `project-vision.md` — видение продукта и рамки MVP
-- `architecture.md` — фактические архитектурные заметки
+- `game-design-document.md` — полный живой Game Design Document
+- `architecture.md` — выбранная Technical Architecture и ссылки на детальные контракты
 - `context-map.md` — карта контекста для экономной работы ИИ-агента
 - `development-workflow.md` — канонический workflow разработки
-- `decisions/` — архитектурные решения
+- `decisions/` — ADR: workflow, browser runtime, network model и Railway topology
 - `implementation-log.md` — журнал значимых изменений
 - `../specs/` — спецификации фич
