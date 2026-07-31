@@ -4,47 +4,55 @@
 
 **As of**: 2026-07-31
 
-**Status**: Decision queue; none of these questions changes the Accepted / Frozen baseline until Owner answers in Linear.
+**Status**: Living decision queue. `OQ-001` is resolved. ALE-337 partially resolves `OQ-002` through `OQ-005`; remaining questions are narrower and do not change the recorded Accepted / Frozen baseline until Owner answers in Linear.
 
-The specification and GDD can proceed to review without these answers because every gap is isolated as Proposed or deferred. Questions marked P0 should be resolved before Technical Architecture + MVP Plan; P1 before combat/content implementation; P2 before the corresponding team-mode phase.
+The specification and GDD can proceed because every remaining gap is isolated as Proposed or deferred. Questions marked P0 should be resolved or explicitly bounded during Technical Architecture + MVP Plan; P1 before combat/content implementation; P2 before the corresponding team-mode phase.
 
-## P0 — Before Technical Architecture + MVP Plan
+## Resolved Owner Decisions
 
-### OQ-001 — Public-facing fighter baseline
+### OQ-001 — First-version fighter roster — Resolved
 
-**Question**: Should the first Railway-accessible MVP ship only the four original public-facing fighter concepts proposed in the GDD, while protected names remain private reference notes?
+**Decision**: Accepted / Frozen by Owner comment `b7585894-a463-4fdb-b852-2fc21c45954e` on 2026-07-31 17:02 UTC. The first family Railway version uses Sub-Zero, Scorpion, Raiden, and Kitana.
 
-**Recommended**: Yes. This preserves the desired high-level archetypes while reducing direct-copy and public-distribution risk.
+**Supersedes**: The earlier proposal to use only original public-facing fighter names and the 17:00 UTC intermediate OQ-001 decision.
 
-**Impact**: Content pipeline, naming, visual references, move design, evidence boundaries, and later replacement cost.
+**Constraints retained**: Do not claim official or licensed status; do not use extracted official-game assets without a separate Owner decision; keep legal risk explicit; preserve a later migration path to original content.
 
-**Caveat**: Proposed names are un-cleared working labels; MK-002 does not establish trademark or title availability.
+## P0 — During Technical Architecture + MVP Plan
 
-### OQ-002 — Guard and Energy tuning baseline
+### OQ-002 — Remaining Guard and Energy tuning — Partially resolved
 
-**Question**: Does Owner accept the proposed normalized `100 Guard / 100 Energy` model, recovery delays, gain rates, costs, guard-break vulnerability, and breaker/super thresholds in the GDD as the first playtest baseline?
+**Accepted in ALE-337**: Guard maximum 100 and Energy maximum 100 as initial technical/playtest baselines.
+
+**Question**: Does Owner accept the proposed recovery delays, gain rates, costs, guard-break vulnerability, reset rules, and breaker/super thresholds in the GDD as the first playtest baseline?
 
 **Recommended**: Accept as `Proposed for playtest`, not Frozen balance. The model is concrete enough for architecture and tests while remaining tunable from evidence.
 
 **Impact**: Combat-state model, HUD, deterministic tests, action availability, and balance instrumentation.
 
-### OQ-003 — Round timeout and draw resolution
+### OQ-003 — Residual exact-tie resolution — Partially resolved
 
-**Question**: Should the first playtest baseline use a 90-second round timer, health-percentage tiebreak, and one short sudden-death extension only for exact ties?
+**Accepted in ALE-337**: 90-second round timer, health-percentage tiebreak, and one short sudden-death extension only for an exact tie.
+
+**Question**: Should the short extension be 15 seconds, and if it is still tied, should the round be recorded as a draw and replayed without awarding a point?
 
 **Recommended**: Yes, subject to playtest. It supports short matches and gives deterministic resolution without making timeouts the dominant strategy.
 
 **Impact**: Match state, UI, test cases, disconnect handling, and target match duration.
 
-### OQ-004 — Disconnect and reconnect policy
+### OQ-004 — Disconnect terminal outcome — Partially resolved
 
-**Question**: Should an active-match disconnect reserve the player slot for 30 seconds, pause only during a short 5-second grace period, and then award the round if reconnection fails?
+**Accepted in ALE-337**: reserve the active-match slot for a 30-second process-local reconnect window and pause only during a short 5-second grace period.
+
+**Question**: After the 30-second window expires, should the connected player receive the round, and when should repeated/terminal loss award the match?
 
 **Recommended**: Use this as the first explicit baseline. It balances family-network recovery against griefing and stalled matches.
 
 **Impact**: Room/match lifecycle, guest identity, server authority, UI, timers, and multi-device acceptance tests.
 
-### OQ-005 — Supported browser and device floor
+### OQ-005 — Exact supported browser and device floor — Partially resolved
+
+**Accepted in ALE-337**: 60 FPS target, temporary 30 FPS floor, and playtest envelope through 100 ms RTT and 2% packet loss.
 
 **Question**: Which exact Windows/macOS versions, browser versions, CPU/GPU/RAM class, display resolution, and network envelope define the minimum supported technical-MVP matrix?
 

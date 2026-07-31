@@ -2,11 +2,11 @@
 
 **Документ**: GDD для Product Vision и технического MVP
 
-**Статус**: Готово к review Owner
+**Статус**: Accepted / Frozen product baseline; living update for MK-003
 
-**Версия**: 0.1 — 2026-07-31
+**Версия**: 0.2 — 2026-07-31
 
-**Канонический источник**: Linear ALE-336 Description и комментарии Owner
+**Канонический источник**: Linear ALE-336 Description/Owner comments and ALE-337 Accepted technical/playtest baselines
 
 **Связанные документы**:
 
@@ -55,7 +55,7 @@
 
 ### 3.6 Replaceable content — Accepted / Frozen
 
-Protected references отделены от original public-facing content и core combat rules. Ни один официальный asset не нужен для работы продуктовой модели.
+Первая семейная Railway-версия использует Accepted roster Sub-Zero, Scorpion, Raiden и Kitana, но core combat rules, stable fighter IDs и content provenance не зависят от защищённых имён или официальных assets. Контент должен допускать последующую замену на оригинальные аналоги без переписывания боевой основы.
 
 ## 4. Product Audience and Tone
 
@@ -192,7 +192,7 @@ Creating → Waiting → Ready Check → Match In Progress → Results → Waiti
 Any connected state → Reconnection Pending → prior state / Results / Closed
 ```
 
-Exact disconnect windows and round outcomes are Proposed under `OQ-004`.
+The 5-second grace pause and 30-second process-local return window are Accepted initial baselines from ALE-337. The terminal round/match outcome after expiry remains Proposed under `OQ-004`.
 
 ## 8. Match and Round Rules
 
@@ -209,11 +209,15 @@ Exact disconnect windows and round outcomes are Proposed under `OQ-004`.
 
 **Accepted / Frozen**: Depleting the opponent's Health wins the round, subject to an eventual simultaneous-hit and draw rule.
 
-**Proposed for playtest — OQ-003**:
+**Accepted initial technical/playtest baseline (ALE-337)**:
 
 - 90-second round timer.
 - At timeout, higher remaining Health percentage wins.
-- Exact percentage tie starts one 15-second sudden-death extension with no Health reset.
+- An exact percentage tie starts one short sudden-death extension with no Health reset.
+
+**Proposed remainder — OQ-003**:
+
+- 15-second sudden-death duration.
 - If still tied, record a draw and replay the round without awarding a point.
 - Intended round duration: commonly 45–90 seconds.
 - Intended complete match duration: 3–7 minutes including transitions.
@@ -418,9 +422,9 @@ Basic movement, normal attacks, block access, and at least one defensive movemen
 - No automatic regeneration during a round unless a future mechanic is separately accepted.
 - Fully restored between rounds.
 
-### 12.3 Guard — Accepted behavior, Proposed values (`OQ-002`)
+### 12.3 Guard — Accepted behavior and 100 maximum; remaining values Proposed (`OQ-002`)
 
-| Rule | Proposed first-playtest value |
+| Rule | First-playtest value |
 |------|-------------------------------|
 | Maximum | 100 |
 | Spend | Per blocked move, based on Guard pressure class |
@@ -431,11 +435,11 @@ Basic movement, normal attacks, block access, and at least one defensive movemen
 | Vulnerability | 1.0 s, with knockback but no repeated guard-break loop |
 | Post-break restart | 35 Guard after vulnerability ends |
 
-Guard does not recover while actively blocking or in hit stun. Values are tuning hypotheses, not Accepted balance.
+Guard does not recover while actively blocking or in hit stun. The maximum of 100 is the Accepted initial technical/playtest baseline from ALE-337; every other numeric value in the table remains a tuning hypothesis.
 
-### 12.4 Energy — Accepted behavior, Proposed values (`OQ-002`)
+### 12.4 Energy — Accepted behavior and 100 maximum; remaining values Proposed (`OQ-002`)
 
-| Rule | Proposed first-playtest value |
+| Rule | First-playtest value |
 |------|-------------------------------|
 | Maximum | 100 |
 | Passive recovery | 3 Energy per second while round is active |
@@ -447,7 +451,7 @@ Guard does not recover while actively blocking or in hit stun. Values are tuning
 | Breaker | 60 |
 | Super | 100 |
 
-Per-action cooldown or recovery remains available to prevent spamming even when Energy is sufficient. Passive recovery ensures eventual options; high-cost actions remain deliberate.
+Per-action cooldown or recovery remains available to prevent spamming even when Energy is sufficient. The maximum of 100 is the Accepted initial technical/playtest baseline from ALE-337; passive recovery, gain rates and costs remain Proposed.
 
 ### 12.5 Stamina decision — Accepted / Frozen baseline
 
@@ -505,57 +509,35 @@ Exact platform glyphs and remapping depend on the later technical phase. Prompts
 - Differ through style, speed, range, power, defense, and move set.
 - No mandatory MOBA roles.
 - Only one strongly ranged fighter.
-- Every public-facing concept is original and replaceable.
-- Protected characters may be internal high-level reference notes only; no exact names, costumes, biography, dialogue, signature animation, effect, finisher, or move-set copy is required.
+- The first family Railway version uses the names Sub-Zero, Scorpion, Raiden, and Kitana.
+- Small differences in models, costumes, animations, effects, timing, and individual move details are allowed, while visual perception and combat behavior remain recognizably close to the selected references.
+- The project is not presented as official or licensed Mortal Kombat.
+- Extracted official-game assets require a separate Owner decision and are not an architecture dependency.
+- Stable internal fighter/action IDs and content provenance preserve a later migration path to original replacements.
 
-### 14.2 Proposed original roster — OQ-001
+### 14.2 First family Railway roster — Accepted / Frozen (`OQ-001` resolved)
 
-All names and kits below are **Proposed for Owner review**.
+The first-version roster is:
 
-Names are working labels only. No trademark, title-availability, or legal clearance search was performed in MK-002; public use requires a separate review.
+- **Sub-Zero** — ice-control fighter focused on readable space denial and melee setup.
+- **Scorpion** — fire/chain pursuit fighter focused on directional chase pressure and punish windows.
+- **Raiden** — lightning fighter and the roster's strongest ranged-control option, while remaining melee-capable.
+- **Kitana** — fast paired-fan fighter focused on mobile close pressure and limited readable projectiles.
 
-#### Aster Rime — crystalline terrain duelist
+Exact kits, copied expressions, and asset sourcing are not accepted by the roster decision alone. Move geometry, timing, resource costs, animation, VFX, audio, finishers, and deviations must be captured through the reference checklist and later implementation evidence.
 
-- **Identity**: Observatory cartographer who shapes short-lived mineral frost lattices with a collapsible staff; not a masked ninja.
-- **Play style**: Mid-range melee control, deliberate terrain marks, moderate speed.
-- **Signature mechanics**: Create a temporary brittle ridge that changes approach angle; shatter own ridge into a short cone; staff sweep gains spacing rather than freezing the opponent in place.
-- **Super concept**: Collapse a ring of marked lattice segments inward after a long visible setup.
-- **Finisher concept**: Pre-authored crystal enclosure and shatter silhouette using original staging.
+### 14.3 Original replacement path — Accepted requirement, not first-version roster
 
-#### Vela Knot — kinetic filament skirmisher
+If Owner later replaces protected content, the prepared mapping is:
 
-- **Identity**: Salvage duelist using a wrist-mounted magnetic filament and anchor discs; no hellfire, undead lore, ninja costume, or copied spear choreography.
-- **Play style**: Close-range pursuit, angle changes, risky repositioning.
-- **Signature mechanics**: Place an anchor, pull self toward it, redirect a missed dash, briefly tug an unguarded opponent only after a telegraphed filament hit.
-- **Super concept**: A three-anchor traversal pattern whose path remains player-directed.
-- **Finisher concept**: Pre-authored filament suspension and arena-anchor release without copying protected imagery.
+| Accepted first-version identity | Prepared original replacement | Combat role to preserve only if separately accepted |
+|---------------------------------|-------------------------------|-----------------------------------------------------|
+| Sub-Zero | Aster Rime | Ice/crystalline space control and mid-range setup |
+| Scorpion | Vela Knot | Directional pursuit, tether risk, and punish pressure |
+| Raiden | Orun Vale | Lightning/resonance ranged control with melee viability |
+| Kitana | Sena Gale | Fast paired-weapon pressure and limited readable projectile |
 
-#### Orun Vale — storm resonance striker
-
-- **Identity**: Traveling acoustics engineer using conductive hand-rings and resonant footwork; no deity title, copied hat, lightning teleport, or iconic fatality.
-- **Play style**: The roster's strongest ranged-control fighter, balanced by clear startup and weaker close pressure.
-- **Signature mechanics**: Send readable charge pulses along placed resonance lines; delayed thunder node; melee strike can detonate own node for positional control.
-- **Super concept**: A visible network of three nodes that discharges only along player-chosen lines.
-- **Finisher concept**: Staged resonant field collapse with original sound/visual language.
-
-#### Sena Gale — twin-ring pressure fighter
-
-- **Identity**: Arena courier wielding paired circular blades that manipulate air pressure; no royal biography, copied fans, costumes, teleport, or signature animations.
-- **Play style**: Fast melee, short cone pressure, mobile punish, limited projectile return.
-- **Signature mechanics**: Curved close-range ring slash, pressure-step dodge follow-up, one slow returning ring on a fixed non-homing path.
-- **Super concept**: A directional sequence of pressure gates requiring continuous aim correction.
-- **Finisher concept**: Pre-authored ring choreography and wind tunnel cutaway with original staging.
-
-### 14.3 Reference-separation table
-
-| Internal high-level reference family | Allowed inspiration | Required material difference |
-|--------------------------------------|---------------------|------------------------------|
-| Ice control | Space denial, cold/crystal readability | Original identity, silhouette, weapon, mechanics, effects, names, animation, finisher |
-| Pursuit/tether duelist | Chase pressure and directional pull risk | No copied chain spear, phrase, hellfire theme, ninja design, teleport sequence, or finisher |
-| Lightning fighter | Electric timing and readable ranged control | Original human identity, tool language, geometry, movement, costume, audio, moves, and staging |
-| Fast paired-weapon fighter | Speed, dual-weapon rhythm, air pressure | Original weapon form, biography, silhouette, effects, animations, move set, and finisher |
-
-Visual similarity is not legal permission. Public reachability and final content posture remain subject to Owner decision and legal review.
+Visual similarity is not legal permission. Replacement must not silently change Accepted combat behavior; any behavior change follows living-spec change control.
 
 ## 15. Arena Design
 
@@ -675,7 +657,7 @@ No finisher, animation, voice line, camera composition, effect, or dismemberment
 
 ## 18. Performance and Responsiveness Budgets
 
-Unless explicitly Frozen in Linear, values in this section are **Proposed for technical feasibility and playtest** (`OQ-005`).
+ALE-337 accepts the 60 FPS target, temporary 30 FPS floor, and playtest envelope through 100 ms RTT / 2% packet loss as initial technical/playtest baselines. Other values and the exact supported device/browser matrix remain **Proposed for technical feasibility and playtest** (`OQ-005`).
 
 ### 18.1 Product budgets
 
@@ -738,12 +720,12 @@ This section defines user-visible behavior, not networking architecture.
 - Hits, defense, resource changes, and terminal outcomes resolve consistently.
 - Network delay must not silently turn a miss into visually unexplained damage.
 
-### 19.2 Disconnect/reconnect proposal — OQ-004
+### 19.2 Disconnect/reconnect baseline and open terminal policy — OQ-004
 
-- Reserve the participant slot for 30 seconds.
-- Show a 5-second short grace pause, then continue or resolve according to accepted policy.
+- **Accepted initial baseline**: reserve the participant slot for 30 seconds.
+- **Accepted initial baseline**: show a 5-second short grace pause, then continue or resolve according to accepted policy.
 - Preserve temporary session identity only through an implementation-defined secure reconnect token.
-- If reconnect fails during active match, award the round to the connected player; repeated or terminal loss may award the match.
+- **Proposed remainder**: if reconnect fails during active match, award the round to the connected player; repeated or terminal loss may award the match.
 - Lobby disconnect removes readiness and eventually frees the slot.
 - Inter-round/result disconnect keeps score long enough for reconnect/rematch decision.
 
@@ -835,8 +817,8 @@ Use:
 
 Review per fighter:
 
-- high-level archetype and original public identity;
-- silhouette/color direction without copied protected trade dress;
+- Accepted roster identity and intended reference behavior;
+- silhouette, costume, model, and color-direction deviation;
 - stance and locomotion;
 - basic and special action vocabulary;
 - direction, range, speed, and area;
@@ -854,7 +836,7 @@ Review per fighter:
 
 ### 21.3 Replaceability requirement
 
-Core mechanics refer to stable original fighter/action IDs, not protected names or assets. Content provenance and replacement status belong in the living traceability model. Any future migration must preserve product behavior only when separately accepted; it need not preserve copied expression.
+Core mechanics refer to stable internal fighter/action IDs rather than display names or asset paths. The Accepted names map to those IDs, while content provenance and replacement status remain explicit. Any future migration preserves Accepted product behavior unless Owner separately approves a change; it need not preserve protected expression.
 
 ## 22. Future 2×2 Rules — Accepted / Frozen, Not MVP
 
@@ -918,7 +900,8 @@ If mandatory two-client proof cannot use either physical Windows laptop or VM fa
 
 The active queue lives in [Open Questions](../specs/001-product-vision-gdd/open-questions.md):
 
-- P0: public-facing fighter baseline, resource tuning, round/draw, reconnect, browser/device floor.
+- Resolved: first family Railway roster (`OQ-001`).
+- Partially resolved P0: remaining resource rates/costs, residual exact-tie result, disconnect terminal outcome, exact browser/device floor (`OQ-002`…`OQ-005`).
 - P1: exact controls, defensive precedence, super/finisher, violence option, guest names, arena graybox.
 - P2: spectator information, ally projectile interactions, 3×3 match/arena scaling.
 

@@ -18,6 +18,8 @@
 | OD-006 | Comment `47d55ac6-85d9-4c46-9dd1-916ee435f604` | 2026-07-31 15:50 UTC | Accepted / Frozen | Development/validation loop, test classes, evidence, verdicts |
 | OD-007 | Comment `f1748f1e-8cc9-4504-9a39-38329c1887c8` | 2026-07-31 15:52 UTC | Accepted / Frozen | Preferred/fallback two-client matrix and Blocked rule |
 | OD-008 | Comment `4b163771-0971-4f9e-af69-b46376eeebfc` | 2026-07-31 15:54 UTC | Accepted / Frozen | Living spec, change control, completion package |
+| OD-009 | Comment `b7585894-a463-4fdb-b852-2fc21c45954e` | 2026-07-31 17:02 UTC | Accepted / Frozen; supersedes prior OQ-001 answers | First family Railway roster is Sub-Zero, Scorpion, Raiden, and Kitana; legal caveats and replaceability remain |
+| OD-010 | ALE-337 current Description | Updated 2026-07-31 17:13 UTC | Accepted / Frozen technical/playtest baseline | Guard 100, Energy 100, 90 s round, health-% timeout, short exact-tie sudden death, 5 s pause/30 s return, 60/30 FPS, 100 ms RTT/2% loss, technical architecture scope |
 
 Issue: [ALE-336](https://linear.app/drthalas/issue/ALE-336/mk-002-product-vision-gdd-i-zhivaya-specifikaciya-3d-arena-fighter)
 
@@ -27,7 +29,7 @@ Issue: [ALE-336](https://linear.app/drthalas/issue/ALE-336/mk-002-product-vision
 |----------|-------------------|----------------|------------------|
 | C-001 Room discovery | OD-004: private room code/shareable URL is primary | OD-005 and OD-001 | `Создать игру` / `Найти игру` with in-app open-room list; codes/URLs are future options |
 | C-002 Resources | OD-004: Health only | OD-005 and OD-001 | Visible Health, Guard, Energy; no baseline Stamina |
-| C-003 Character content | OD-004: public deployment should use four original analogs; OD-005: private fan references remain desired | OD-005 and OD-001, with OD-004 retained as risk mitigation | Protected names are private reference notes under risk; GDD proposes four original replacements; first Railway content choice remains OQ-001 |
+| C-003 Character content | OD-004: public deployment should use four original analogs; OD-005/OD-001: private fan references desired; 17:00 OQ-001 answer retained original names | OD-009 | First family Railway roster is Sub-Zero, Scorpion, Raiden, and Kitana; OQ-001 is resolved; no official/licensed claim, extracted assets remain prohibited without separate approval, and original replacement remains possible |
 
 ## Requirement Matrix
 
@@ -40,7 +42,7 @@ Issue: [ALE-336](https://linear.app/drthalas/issue/ALE-336/mk-002-product-vision
 | FR-003 | OD-001, OD-002, OD-003, OD-005 | §9 Camera, Movement, and Spatial Rules | Accepted |
 | FR-004 | OD-001, OD-003 | §2 High Concept; §3.4 Browser accessibility; §18 Performance | Accepted |
 | FR-005 | OD-001, OD-003 | §3.2 Readable aggression; §18 Performance | Accepted |
-| FR-006 | OD-001, OD-003 | §3.2–§3.3 Design Pillars; §8 Match and Round Rules | Accepted; exact timing OQ-003 |
+| FR-006 | OD-001, OD-003, OD-010 | §3.2–§3.3 Design Pillars; §8 Match and Round Rules | Accepted; residual exact-tie outcome OQ-003 |
 | FR-007 | OD-001, OD-003 | §4.3 Negative identity | Accepted |
 | FR-008 | OD-001, OD-003 | §5.1 Technical MVP content | Accepted |
 | FR-009 | OD-001, OD-003, OD-006, OD-007 | §20.2–§20.3 Two-client validation | Accepted |
@@ -58,7 +60,7 @@ Issue: [ALE-336](https://linear.app/drthalas/issue/ALE-336/mk-002-product-vision
 | FR-016 | OD-001, OD-004, OD-005 | §7.5 Lobby | Accepted |
 | FR-017 | OD-001, OD-004, OD-005 | §7.5 Lobby | Accepted |
 | FR-018 | OD-001, OD-003, OD-006 | §6 Core loop; §8.4 Match result | Accepted |
-| FR-019 | OD-006, OD-007, OD-008, OD-001 | §7.6 lifecycle; §19.2 reconnect proposal | Accepted behavior envelope; exact policy OQ-004 |
+| FR-019 | OD-006, OD-007, OD-008, OD-001, OD-010 | §7.6 lifecycle; §19.2 reconnect | Accepted 5 s pause/30 s return; terminal outcome OQ-004 |
 
 ### Match Rules and State
 
@@ -68,7 +70,7 @@ Issue: [ALE-336](https://linear.app/drthalas/issue/ALE-336/mk-002-product-vision
 | FR-021 | OD-001 | §8.3 Inter-round; §12.2 Health | Accepted |
 | FR-022 | OD-001, OD-006 | §8 Match and Round Rules; §19.1 consistency | Accepted |
 | FR-023 | OD-001, OD-006, OD-008 | §19.1 Network consistency | Accepted; architecture deferred |
-| FR-024 | OD-001 | §8.2 Round end | Open/Proposed — OQ-003 |
+| FR-024 | OD-001, OD-010 | §8.2 Round end | Accepted 90 s/health-%/one short sudden death; residual OQ-003 |
 
 ### Directional Combat and Controls
 
@@ -84,7 +86,7 @@ Issue: [ALE-336](https://linear.app/drthalas/issue/ALE-336/mk-002-product-vision
 | FR-032 | OD-001, OD-002 | §10.3 Attack geometries | Accepted |
 | FR-033 | OD-001, OD-002 | §10.4 Hit resolution | Accepted |
 | FR-034 | OD-001, OD-003 | §9.3 Movement; §11 defense/recovery | Accepted |
-| FR-035 | OD-001, OD-003 | §10.6 Basic offense; §17 Finishers | Accepted vocabulary; exact kits Proposed — OQ-001/OQ-007/OQ-008 |
+| FR-035 | OD-001, OD-003, OD-009 | §10.6 Basic offense; §14 roster; §17 Finishers | Accepted vocabulary and roster; exact kits/timing remain OQ-007/OQ-008 |
 | FR-036 | OD-001, OD-003 | §11 Defense, Control, and Anti-Infinite Rules | Accepted vocabulary; timing OQ-007 |
 | FR-037 | OD-001, OD-003 | §11.5–§11.6 Anti-infinite package | Accepted |
 | FR-038 | OD-001, OD-003 | §11.6; §22 Future 2×2 | Accepted |
@@ -100,21 +102,21 @@ Issue: [ALE-336](https://linear.app/drthalas/issue/ALE-336/mk-002-product-vision
 |-------------|--------------|--------------|------------------|
 | FR-044 | OD-001, OD-005; supersedes OD-004 | §12.1 Resource set; §16 HUD | Accepted |
 | FR-045 | OD-001, OD-005 | §12.2 Health | Accepted |
-| FR-046 | OD-001, OD-005 | §12.3 Guard | Accepted behavior; values OQ-002 |
-| FR-047 | OD-001, OD-005 | §12.4 Energy | Accepted behavior; costs OQ-002 |
-| FR-048 | OD-001, OD-005 | §12.4 Energy | Accepted behavior; rates OQ-002 |
+| FR-046 | OD-001, OD-005, OD-010 | §12.3 Guard | Accepted behavior and max 100; remaining values OQ-002 |
+| FR-047 | OD-001, OD-005, OD-010 | §12.4 Energy | Accepted behavior and max 100; costs OQ-002 |
+| FR-048 | OD-001, OD-005, OD-010 | §12.4 Energy | Accepted behavior and max 100; rates OQ-002 |
 | FR-049 | OD-001, OD-005 | §12.5 Stamina decision | Accepted baseline |
-| FR-050 | OD-001, OD-005 | §12.3–§12.4 Proposed tables | Proposed — OQ-002 |
+| FR-050 | OD-001, OD-005, OD-010 | §12.3–§12.4 tables | Maxima Accepted; remaining values Proposed — OQ-002 |
 
 ### Fighters, Violence, and IP Boundary
 
 | Requirement | Owner source | GDD coverage | State / question |
 |-------------|--------------|--------------|------------------|
 | FR-051 | OD-001, OD-003 | §14.1 Roster principles | Accepted |
-| FR-052 | OD-001, OD-005 | §14.1–§14.3 roster/reference separation; §21 IP risk | Accepted private-reference envelope |
-| FR-053 | OD-001, OD-004, OD-005 | §21.2 Claim boundary | Accepted |
-| FR-054 | OD-001, OD-004, OD-005 | §14 roster; §21.3 Replaceability | Accepted |
-| FR-055 | OD-004, OD-005, OD-001 | §14.2 original roster; §14.3 difference table | Accepted documentation requirement; actual first-build content OQ-001 |
+| FR-052 | OD-001, OD-005, OD-009 | §14.1–§14.2 Accepted roster; §21 IP risk | Accepted first-version roster under explicit legal risk |
+| FR-053 | OD-001, OD-004, OD-005, OD-009 | §21.2 Claim boundary | Accepted |
+| FR-054 | OD-001, OD-004, OD-005, OD-009 | §14.3 replacement path; §21.3 Replaceability | Accepted |
+| FR-055 | OD-009 | §14.2 Accepted roster; §14.3 replacement path | Accepted; OQ-001 resolved |
 | FR-056 | OD-001, OD-003, OD-004, OD-005 | §17 Violence, Finishers, and Dismemberment | Accepted envelope; eligibility OQ-008 |
 
 ### Arena and Presentation
@@ -130,9 +132,9 @@ Issue: [ALE-336](https://linear.app/drthalas/issue/ALE-336/mk-002-product-vision
 
 | Requirement | Owner source | GDD coverage | State / question |
 |-------------|--------------|--------------|------------------|
-| FR-061 | OD-001 | §18.1 Product budgets | Proposed — OQ-005 |
-| FR-062 | OD-001, OD-003 | §18.3–§18.4 Scalable quality/degradation | Accepted principle; thresholds Proposed — OQ-005 |
-| FR-063 | OD-001 | §18.1–§18.2 budgets/device proposal | Required to define; exact matrix Open OQ-005 |
+| FR-061 | OD-001, OD-010 | §18.1 Product budgets | Accepted 60 target/30 floor; device proof pending |
+| FR-062 | OD-001, OD-003, OD-010 | §18.3–§18.4 Scalable quality/degradation | Accepted principle and 60/30 threshold |
+| FR-063 | OD-001, OD-010 | §18.1–§18.2 budgets/device proposal | Network envelope Accepted; exact device/browser matrix OQ-005 |
 | FR-064 | OD-001, OD-005 | §16.1–§16.2 HUD/readability | Accepted |
 | FR-065 | OD-001, OD-005 | §16.3 Camera/motion settings | Accepted |
 | FR-066 | OD-001, OD-003, OD-006 | §5.1 delivery target; §20 validation; §24 readiness | Accepted future constraint |
@@ -170,7 +172,7 @@ Issue: [ALE-336](https://linear.app/drthalas/issue/ALE-336/mk-002-product-vision
 | SC-003 | All 80 FR rows in this matrix | Documented; machine count must validate |
 | SC-004 | Every Proposed GDD value linked to OQ | Documented; review check required |
 | SC-005 | Future deterministic tests for seven geometries | Deferred to implementation; scenarios documented |
-| SC-006 | Future FPS/load/network evidence | Proposed budgets documented; OQ-005 open |
+| SC-006 | Future FPS/load/network evidence | 60/30 and 100 ms/2% baselines Accepted; exact device matrix/evidence pending |
 | SC-007 | Future first-use HUD review | HUD hierarchy documented; implementation deferred |
 | SC-008 | Future K/M and gamepad full-match scenarios | Controls and evidence criteria documented |
 | SC-009 | Git/file scope inspection | Required in MK-002 final validation |

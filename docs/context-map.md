@@ -36,19 +36,29 @@
 - `specs/001-product-vision-gdd/tasks.md` — задачи документирования и верификации
 - `specs/001-product-vision-gdd/quickstart.md` — проверки документационного пакета
 
-## Будущие зоны приложения
+### Активная техническая спецификация
 
-До отдельной фазы Technical Architecture + MVP Plan эти разделы остаются TBD:
+- `specs/002-technical-architecture/spec.md` — требования MK-003 и scope
+- `specs/002-technical-architecture/plan.md` — Technical Architecture
+- `specs/002-technical-architecture/research.md` — первичные источники и выборы
+- `specs/002-technical-architecture/contracts/` — runtime boundaries и wire protocol
+- `specs/002-technical-architecture/data-model.md` — данные и state machines
+- `specs/002-technical-architecture/performance-budget.md` — измеримые бюджеты
+- `specs/002-technical-architecture/test-matrix.md` — проверки и evidence
+- `specs/002-technical-architecture/roadmap.md` — фазовый MVP-план
+- `specs/002-technical-architecture/tasks.md` — future implementation backlog
+- `specs/002-technical-architecture/traceability.md` — `Owner → FR → TR → ADR → task → EV`
 
-- UI-файлы: TBD
-- Routing/navigation-файлы: TBD
-- Data/API-файлы: TBD
-- Styling-файлы: TBD
-- Test-файлы: TBD
-- Build/config-файлы: TBD
+## Предложенные будущие зоны приложения
 
-## Монорепозиторий
+Эти пути приняты как архитектурное предложение, но не созданы в MK-003:
 
-Если репозиторий станет монорепозиторием, явно указать зоны вроде `frontend`, `backend`, `admin`, `mobile` и правила поиска контекста для каждой зоны.
+- Web/UI/scene/input/replica: `apps/web/`
+- Authoritative HTTP/WSS/session/lobby/match: `apps/game-server/`
+- Engine-independent simulation: `packages/game-core/`
+- Wire schemas/codecs: `packages/protocol/`
+- Fighter/arena/tuning data: `packages/game-config/`
+- Observability/evidence types: `packages/observability/`
+- Contract/integration/e2e/network/performance evidence: `tests/`
 
-Обновлять этот файл, когда фактическая структура проекта становится понятнее.
+До отдельного разрешения на implementation не считать эти пути существующим кодом или deployed architecture.

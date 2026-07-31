@@ -1,12 +1,12 @@
 # Feature Specification: Product Vision and GDD
 
-**Feature Branch**: `agent/mk-002-product-vision-gdd`
+**Feature Branch**: `agent/mk-003-technical-architecture`
 
 **Created**: 2026-07-31
 
-**Status**: Draft for Owner review
+**Status**: Accepted / Frozen product baseline; living update for MK-003
 
-**Input**: Linear ALE-336 Description and Owner comments through 2026-07-31 16:33 UTC
+**Input**: Linear ALE-336 Description and Owner comments through 2026-07-31 17:02 UTC; ALE-337 Accepted technical/playtest baselines through 2026-07-31 17:13 UTC
 
 ## Canonical Source and Precedence
 
@@ -23,8 +23,9 @@
 - Q: Which room-discovery flow is canonical after conflicting Owner comments? → A: The latest decision requires `Создать игру` and `Найти игру` with an in-application list of open rooms; private codes and shareable URLs are not the primary MVP flow.
 - Q: Which resource model is canonical after the earlier health-only proposal? → A: The latest decision requires visible Health, Guard, and Energy; Stamina is excluded unless later playtest evidence proves its value.
 - Q: Does aiming use hard target lock? → A: No; camera direction, position, distance, timing, and actual hit geometry determine attacks, with only bounded non-guaranteed gamepad assistance and a narrow melee startup turn allowed.
-- Q: How are protected Mortal Kombat references treated? → A: They are private high-level behavior references under explicit legal risk; official status, extracted assets, and unverified license claims are prohibited, and public-facing content must remain replaceable by original equivalents.
+- Q: Which roster is Accepted for the first family Railway version? → A: Sub-Zero, Scorpion, Raiden, and Kitana; legal risk remains explicit, the project is not official or licensed, extracted official assets require a separate Owner decision, and the content must remain replaceable by original equivalents.
 - Q: What constitutes network-readiness evidence? → A: A full match on two independent client environments, preferably Mac Mini plus the physical Windows laptop and otherwise Mac Mini plus VM; two tabs on one client never qualify.
+- Q: Which ALE-337 playtest numbers are Accepted rather than merely Proposed? → A: Guard 100, Energy 100, 90-second round, health-percentage timeout, one short sudden-death extension for exact ties, 5-second reconnect pause, 30-second process-local return window, 60 FPS target/30 FPS floor, and support envelope through 100 ms RTT/2% packet loss; residual tuning/device details remain Open.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -113,7 +114,7 @@ As a future team-mode player, I can participate in 2×2 and later 3×3 matches w
 
 - Duplicate or empty temporary names must not make lobby participants indistinguishable; the display policy remains an Open Question.
 - A room that fills, starts, closes, or changes state while the browser list is visible must reject stale join attempts with a clear recoverable result.
-- A guest disconnecting in lobby, during a round, between rounds, or on the result screen needs explicit timeout, reservation, and outcome rules; exact values remain Open Questions.
+- A guest disconnecting in lobby, during a round, between rounds, or on the result screen uses the Accepted 5-second pause/30-second process-local return baseline; the terminal round/match outcome after expiry remains `OQ-004`.
 - Simultaneous final hits must resolve deterministically as a win, loss, or draw according to an Owner-approved rule.
 - Camera obstruction, arena boundaries, stairs, ramps, height tolerance, and overlapping fighters must not turn direction-based attacks into hidden auto-targeting.
 - A projectile, dash, or ground-targeted attack crossing arena bounds or obstacle geometry must stop or resolve according to a visible per-ability rule.
@@ -150,7 +151,7 @@ As a future team-mode player, I can participate in 2×2 and later 3×3 matches w
 - **FR-016**: Joined players MUST see lobby membership, fighter selections, and ready state before match start.
 - **FR-017**: The match MUST start only after both 1×1 participants have selected fighters and become ready.
 - **FR-018**: After a completed match, both players MUST be able to start a rematch or return to the lobby.
-- **FR-019**: The product MUST define observable disconnect and reconnect behavior for lobby, active round, inter-round, and result states before network implementation is accepted.
+- **FR-019**: Active-match reconnect MUST use a 5-second grace pause and a 30-second process-local return window; observable lobby, active-round, inter-round, result and terminal-expiry behavior MUST be defined before network implementation is accepted.
 
 #### Match Rules and State
 
@@ -158,7 +159,7 @@ As a future team-mode player, I can participate in 2×2 and later 3×3 matches w
 - **FR-021**: Health MUST be fully restored between rounds.
 - **FR-022**: Round, match, rematch, and return-to-lobby transitions MUST be visible and deterministic for both clients.
 - **FR-023**: A started match MUST preserve authoritative participant, fighter, score, and round state across both clients.
-- **FR-024**: Match duration targets and any round timeout or draw rule MUST be approved before becoming implementation acceptance criteria.
+- **FR-024**: A round MUST use a 90-second timer, higher remaining Health percentage MUST win at timeout, and one short sudden-death extension MUST resolve an exact percentage tie; the extension duration and still-tied outcome remain Proposed under `OQ-003`.
 
 #### Directional Combat and Controls
 
@@ -190,15 +191,15 @@ As a future team-mode player, I can participate in 2×2 and later 3×3 matches w
 - **FR-047**: Energy MUST fund special abilities, enhanced moves, breaker and/or super moves under a documented cost model.
 - **FR-048**: Energy MUST recover through time and/or successful combat actions, prevent repeated strong-action spam, and never leave a player without basic available actions for a prolonged period.
 - **FR-049**: A separate Stamina meter MUST NOT enter the baseline unless playtest evidence demonstrates clear value beyond cooldowns, timing windows, and existing resources.
-- **FR-050**: Exact Guard and Energy values in the GDD MUST remain marked Proposed until Owner acceptance.
+- **FR-050**: Guard maximum 100 and Energy maximum 100 are Accepted initial technical/playtest baselines from ALE-337; all other exact recovery, gain, cost, threshold, guard-break, and reset values MUST remain marked Proposed until Owner acceptance.
 
 #### Fighters, Violence, and IP Boundary
 
 - **FR-051**: The four fighters MUST be self-sufficient fighting-game characters differentiated by style, speed, reach, power, defense, and move set rather than mandatory tank, healer, or support roles.
-- **FR-052**: Private design work MAY use Sub-Zero, Scorpion, Raiden, and Kitana only as high-level behavior references under the documented legal risk.
+- **FR-052**: The first family Railway version MUST use the fighter names Sub-Zero, Scorpion, Raiden, and Kitana under the documented legal risk and MUST NOT present that roster as official or licensed.
 - **FR-053**: The product MUST NOT be presented as official Mortal Kombat or as licensed without evidence, and MUST NOT use assets extracted from official games without a separate Owner decision.
 - **FR-054**: Names, models, music, effects, dialogue, animations, finishers, and move sets MUST remain replaceable by original content without changing the core combat model.
-- **FR-055**: The GDD MUST define four original replacement concepts that differ materially from protected characters while preserving only broad archetypal inspiration; whether the first Railway-accessible MVP uses them is Open under `OQ-001`.
+- **FR-055**: The first family Railway roster MUST remain recognizably close to the four selected references in visual perception and combat behavior while allowing small differences in models, costumes, animations, effects, timing, and move details; original replacement concepts MUST remain available as a later migration path.
 - **FR-056**: The MVP MAY use blood, staged finishers, and pre-authored dismemberment variants; fully dynamic body-damage or dismemberment MUST remain deferred.
 
 #### Arena and Presentation
@@ -210,7 +211,7 @@ As a future team-mode player, I can participate in 2×2 and later 3×3 matches w
 
 #### Performance, Accessibility, and Delivery
 
-- **FR-061 (Proposed — OQ-005)**: The product budget SHOULD target 60 frames per second and define 30 frames per second as the minimum temporary floor during worst-case supported combat scenes, pending Owner acceptance and technical feasibility validation.
+- **FR-061**: The product budget MUST target 60 frames per second and define 30 frames per second as the minimum temporary floor during worst-case supported combat scenes; feasibility on the exact supported device matrix remains to be validated.
 - **FR-062**: Scalable quality settings and graceful degradation MUST reduce particles, shadows, post-effects, and geometric detail before sacrificing combat clarity.
 - **FR-063**: The GDD MUST state a target device class, supported browser matrix, launch-time budget, input-response budget, and network playability envelope for later technical validation.
 - **FR-064**: The HUD, targeting feedback, hit feedback, room states, and error states MUST be understandable without relying only on color.
@@ -242,7 +243,7 @@ As a future team-mode player, I can participate in 2×2 and later 3×3 matches w
 - **Guest Session**: A temporary player identity for one browser session, including display name, connection state, and input preference; it is not an account.
 - **Game Room**: A discoverable waiting or in-progress session with creator, mode, capacity, occupancy, joinability, and lifecycle state.
 - **Lobby Participant**: A guest associated with one room, including selected fighter, ready state, team assignment when applicable, and connectivity state.
-- **Fighter Definition**: A replaceable product-level combat identity containing original public-facing concept, private reference notes, attributes, move vocabulary, resource costs, and presentation boundaries.
+- **Fighter Definition**: A replaceable product-level combat identity containing the Accepted first-version roster identity, reference intent, stable internal ID, attributes, move vocabulary, resource costs, content provenance, and replacement boundary.
 - **Arena Definition**: Theme, navigable bounds, zones, elevation, obstacles, spawn points, camera constraints, hazard policy, and supported player-count envelope.
 - **Match**: Participants, mode, arena, round score, lifecycle, result, rematch decision, and return destination.
 - **Round**: Active fighters, Health/Guard/Energy state, elapsed time, eliminations, outcome, and transition state.
@@ -277,10 +278,10 @@ As a future team-mode player, I can participate in 2×2 and later 3×3 matches w
 - **SC-003**: Every one of the 80 functional requirements maps to at least one canonical Owner decision and at least one GDD section in `traceability.md`.
 - **SC-004**: Every proposed but unaccepted tuning value is visibly labeled `Proposed`, linked to an Open Question, and excluded from the Accepted / Frozen baseline.
 - **SC-005**: Directional hit tests demonstrate deliberate hit and miss outcomes for all seven required attack geometries without hard lock-on or guaranteed aim assist.
-- **SC-006 (Proposed — OQ-005)**: The later technical MVP targets 60 FPS, remains playable at the documented temporary 30 FPS floor, and preserves combat cues under degraded quality settings on the approved device matrix, pending Owner acceptance and feasibility validation.
+- **SC-006**: The later technical MVP targets 60 FPS, treats sustained sub-30 FPS on the supported floor as failure, and preserves combat cues under degraded quality settings; the exact device/browser matrix remains `OQ-005` and requires future feasibility evidence.
 - **SC-007**: A new player can identify Health, Guard, Energy, room joinability, ready state, round score, and match result without relying solely on color.
 - **SC-008**: Full-match test scripts cover keyboard/mouse and gamepad, disconnect/reconnect, room join rejection after start, rematch, and return to lobby.
-- **SC-009**: The documentation package contains no product code, no final stack selection, no deployment action, and no implementation-phase tasks marked complete.
+- **SC-009**: The MK-002 product package contains no product code, does not itself select a final stack, performs no deployment, and marks no implementation task complete; a later separately scoped architecture package may select the stack without changing this historical phase gate.
 - **SC-010**: Product rules for 2×2 and extensibility constraints for 3×3 are documented but clearly excluded from the technical MVP acceptance scope.
 - **SC-011**: Legal and content-replacement risks are explicit, and no document claims license, official status, or permission from the Mortal Kombat rightsholder.
 - **SC-012**: Cross-document link, Markdown structure, requirement-ID uniqueness, traceability coverage, and whitespace checks pass before review.
@@ -289,14 +290,14 @@ As a future team-mode player, I can participate in 2×2 and later 3×3 matches w
 
 - The latest Accepted / Frozen Owner comment supersedes an earlier conflicting comment; the current Description already reflects the latest room-discovery and resource decisions.
 - A public Railway URL is a future delivery constraint, not authorization to publish protected content or claim official status.
-- Product budgets and tuning numbers introduced by the GDD are proposals until Owner accepts them; they are not silent changes to frozen requirements.
+- Product tuning numbers remain proposals except the ALE-337 initial baselines: Guard 100, Energy 100, 90-second round, health-percentage timeout, one short sudden-death extension for exact ties, 5-second reconnect pause, 30-second return window, 60/30 FPS, and support envelope through 100 ms RTT/2% packet loss.
 - The technical architecture phase will choose the engine, networking authority model, hosting topology, persistence approach, and exact browser/device support within this product envelope.
 - The physical Windows test device and VM fallback are future implementation-phase resources; MK-002 documents but does not access them.
 - English identifiers such as `FR-001` remain stable even when narrative documentation is in Russian.
 
 ## Dependencies
 
-- Owner review of `open-questions.md`, especially content/IP posture, resource tuning, timing targets, input mapping, reconnect, and minimum device/browser matrix.
+- Owner review of the remaining items in `open-questions.md`, especially resource rates/costs, residual tie/reconnect outcomes, input mapping, and exact device/browser matrix; accepted ALE-337 baselines and `OQ-001` are already recorded.
 - A separate Technical Architecture + MVP Plan phase before any application scaffolding or implementation.
 - Future access to Railway and two independent client environments for implementation evidence.
 

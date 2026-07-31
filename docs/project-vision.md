@@ -114,7 +114,7 @@
 - Все семь геометрий атак дают воспроизводимые hit/miss результаты без hard lock-on.
 - Бой остаётся читаемым при работе Health, Guard, Energy, defense и anti-stun правил.
 - Keyboard/mouse и gamepad позволяют завершить полный матч.
-- **Proposed (`OQ-005`)**: целевой frame rate — 60 FPS; minimum floor — 30 FPS в худших поддерживаемых сценах.
+- **Accepted initial technical/playtest baseline (ALE-337)**: целевой frame rate — 60 FPS; sustained sub-30 FPS на поддерживаемом floor считается failure; playable network envelope — до 100 ms RTT и 2% packet loss.
 - Доказательства включают среды, браузеры, URL, сценарии, результат, FPS/latency observations и media/log references.
 - Product Vision, GDD, spec и traceability остаются согласованными.
 
