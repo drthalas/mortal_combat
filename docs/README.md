@@ -6,6 +6,7 @@
 
 - `../AGENTS.md` — постоянные инструкции для ИИ-агента
 - `project-vision.md` — видение продукта и рамки MVP
+- `game-design-document.md` — полный живой Game Design Document
 - `architecture.md` — фактические архитектурные заметки
 - `context-map.md` — карта контекста для экономной работы ИИ-агента
 - `development-workflow.md` — канонический workflow разработки

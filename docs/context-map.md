@@ -14,6 +14,7 @@
 ## Продуктовый и архитектурный контекст
 
 - `docs/project-vision.md`
+- `docs/game-design-document.md`
 - `docs/architecture.md`
 - `docs/decisions/`
 
@@ -26,9 +27,18 @@
 
 - `specs/`
 
+### Активная продуктовая спецификация
+
+- `specs/001-product-vision-gdd/spec.md` — живые продуктовые требования
+- `specs/001-product-vision-gdd/open-questions.md` — очередь решений Owner
+- `specs/001-product-vision-gdd/traceability.md` — решения Owner → требования → GDD
+- `specs/001-product-vision-gdd/plan.md` — план развития документации, не реализации игры
+- `specs/001-product-vision-gdd/tasks.md` — задачи документирования и верификации
+- `specs/001-product-vision-gdd/quickstart.md` — проверки документационного пакета
+
 ## Будущие зоны приложения
 
-До создания приложения эти разделы остаются TBD:
+До отдельной фазы Technical Architecture + MVP Plan эти разделы остаются TBD:
 
 - UI-файлы: TBD
 - Routing/navigation-файлы: TBD
