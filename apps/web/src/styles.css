@@ -626,6 +626,12 @@ footer {
   font-size: 0.62rem;
 }
 
+.camera-shake-toggle[aria-pressed='false'] {
+  border-color: #8c6d43;
+  color: #c7b89d;
+  background: linear-gradient(135deg, #261f18, #100d0a);
+}
+
 .phase-overlay {
   position: absolute;
   inset: 0;

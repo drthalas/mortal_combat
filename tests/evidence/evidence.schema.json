@@ -17,7 +17,7 @@
     "recordedAt"
   ],
   "properties": {
-    "feature": { "enum": ["MK-004", "MK-005", "MK-006A"] },
+    "feature": { "enum": ["MK-004", "MK-005", "MK-006A", "MK-006B"] },
     "build": { "type": "string", "minLength": 1 },
     "protocolVersion": { "type": "integer", "minimum": 1 },
     "configIdentity": { "type": "string", "minLength": 1 },
@@ -145,6 +145,17 @@
         "result": { "enum": ["pass", "fail", "blocked"] }
       }
     },
+    "windowsRoute": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["physicalAttempted", "physicalResult", "used", "note"],
+      "properties": {
+        "physicalAttempted": { "const": true },
+        "physicalResult": { "enum": ["available", "unavailable"] },
+        "used": { "enum": ["physical", "vm-fallback"] },
+        "note": { "type": "string", "minLength": 1 }
+      }
+    },
     "fighterAsset": {
       "type": "object",
       "additionalProperties": false,
@@ -164,13 +175,14 @@
         "result"
       ],
       "properties": {
-        "assetId": { "const": "prototype-vanguard" },
+        "assetId": { "enum": ["prototype-vanguard", "kestrel-vale"] },
         "assetVersion": { "type": "string", "minLength": 1 },
-        "pipelineVersion": { "const": "mk006a-blender-1" },
+        "pipelineVersion": { "enum": ["mk006a-blender-1", "mk006b-blender-1"] },
         "glbSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
-        "glbBytes": { "type": "integer", "minimum": 1, "maximum": 2097152 },
-        "sourceBytes": { "type": "integer", "minimum": 1, "maximum": 8388608 },
-        "decodedTextureBytes": { "type": "integer", "minimum": 1, "maximum": 4194304 },
+        "manifestSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "glbBytes": { "type": "integer", "minimum": 1, "maximum": 8388608 },
+        "sourceBytes": { "type": "integer", "minimum": 1, "maximum": 10485760 },
+        "decodedTextureBytes": { "type": "integer", "minimum": 1, "maximum": 12582912 },
         "clients": {
           "type": "array",
           "minItems": 2,
@@ -216,20 +228,28 @@
                     "heavy",
                     "block",
                     "blockedHit",
+                    "guardBreak",
                     "hit",
+                    "hitLeft",
+                    "hitRight",
                     "knockout",
-                    "reset"
+                    "reset",
+                    "victory",
+                    "defeat"
                   ]
                 }
               },
-              "consoleErrors": { "type": "array", "items": { "type": "string" } }
+              "consoleErrors": { "type": "array", "items": { "type": "string" } },
+              "role": { "enum": ["mac-local", "windows-remote"] },
+              "platformClass": { "enum": ["mac", "windows"] },
+              "graphicsApi": { "enum": ["webgpu", "webgl2"] }
             }
           }
         },
         "stateCoverage": {
           "type": "array",
           "minItems": 13,
-          "maxItems": 13,
+          "maxItems": 17,
           "uniqueItems": true,
           "items": {
             "enum": [
@@ -243,16 +263,76 @@
               "heavy",
               "block",
               "blockedHit",
+              "guardBreak",
               "hit",
+              "hitLeft",
+              "hitRight",
               "knockout",
-              "reset"
+              "reset",
+              "victory",
+              "defeat"
             ]
           }
         },
         "screenshots": {
           "type": "array",
           "minItems": 3,
-          "items": { "type": "string", "pattern": "^assets/fighters/prototype-vanguard/evidence/" }
+          "items": {
+            "type": "string",
+            "pattern": "^assets/fighters/(prototype-vanguard|kestrel-vale)/evidence/"
+          }
+        },
+        "palettes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["sharedGlb", "valueSeparated", "nonColorMarkers", "result"],
+          "properties": {
+            "sharedGlb": { "type": "boolean" },
+            "valueSeparated": { "type": "boolean" },
+            "nonColorMarkers": {
+              "type": "array",
+              "prefixItems": [
+                { "const": "solid-chevron" },
+                { "const": "double-bars" }
+              ],
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "result": { "enum": ["pass", "fail"] }
+          }
+        },
+        "presentation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "duplicateCues",
+            "suppressedRepeatedSnapshots",
+            "maxHitStopMs",
+            "maxCameraShakeMeters",
+            "cameraShakeOffMaxMeters",
+            "audioHooksSeen",
+            "result"
+          ],
+          "properties": {
+            "duplicateCues": { "type": "integer", "minimum": 0 },
+            "suppressedRepeatedSnapshots": { "type": "integer", "minimum": 0 },
+            "maxHitStopMs": { "type": "number", "minimum": 0, "maximum": 70 },
+            "maxCameraShakeMeters": { "type": "number", "minimum": 0, "maximum": 0.08 },
+            "cameraShakeOffMaxMeters": { "type": "number", "minimum": 0, "maximum": 0 },
+            "audioHooksSeen": { "type": "array", "items": { "type": "string" } },
+            "result": { "enum": ["pass", "fail"] }
+          }
+        },
+        "authority": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["eventMismatch", "resourceMismatch", "resultMismatch", "result"],
+          "properties": {
+            "eventMismatch": { "type": "integer", "minimum": 0 },
+            "resourceMismatch": { "type": "integer", "minimum": 0 },
+            "resultMismatch": { "type": "integer", "minimum": 0 },
+            "result": { "enum": ["pass", "fail"] }
+          }
         },
         "visualReview": {
           "type": "object",
@@ -295,6 +375,24 @@
       "if": { "properties": { "feature": { "const": "MK-006A" } } },
       "then": {
         "required": ["controls", "combat", "phases", "reconnect", "fighterAsset"]
+      }
+    },
+    {
+      "if": { "properties": { "feature": { "const": "MK-006B" } } },
+      "then": {
+        "required": [
+          "controls",
+          "combat",
+          "phases",
+          "reconnect",
+          "fighterAsset",
+          "windowsRoute"
+        ],
+        "properties": {
+          "fighterAsset": {
+            "required": ["manifestSha256", "palettes", "presentation", "authority"]
+          }
+        }
       }
     }
   ]

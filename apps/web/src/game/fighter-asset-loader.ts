@@ -7,7 +7,13 @@ import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import type { Scene } from '@babylonjs/core/scene';
 import '@babylonjs/loaders/glTF';
 
-import type { FighterAssetManifest, FighterVariant } from './fighter-definition.js';
+import type {
+  FighterAssetManifest,
+  FighterPaletteVariant,
+  FighterRgb,
+  FighterVariant,
+  FighterVariantMarker,
+} from './fighter-definition.js';
 
 export interface FighterAssetAdapter<Container, Instance> {
   load(url: string): Promise<Container>;
@@ -135,6 +141,20 @@ export class FighterAssetCache<Container, Instance> {
 export interface BabylonFighterInstance {
   readonly entries: InstantiatedEntries;
   readonly meshes: readonly AbstractMesh[];
+  readonly variant: FighterVariant;
+  readonly marker: FighterVariantMarker;
+  readonly editableMaterials: readonly PBRMaterial[];
+}
+
+export function paletteColorForMaterial(
+  materialName: string,
+  variant: FighterPaletteVariant,
+): FighterRgb | undefined {
+  if (materialName.includes('KV_MAT_Skin')) return variant.base;
+  if (materialName.includes('KV_MAT_Cloth')) return variant.secondary;
+  if (materialName.includes('KV_MAT_Metal')) return variant.metal;
+  if (materialName.includes('KV_MAT_Accent')) return variant.accent;
+  return undefined;
 }
 
 function instanceMeshes(entries: InstantiatedEntries): AbstractMesh[] {
@@ -195,10 +215,14 @@ export class BabylonFighterAssetAdapter implements FighterAssetAdapter<
         throw new Error(`Missing cloned fighter animation ${action}`);
     }
     const meshes = instanceMeshes(entries);
-    const [red, green, blue] = this.manifest.variants[variant].accent;
+    const palette = this.manifest.variants[variant];
+    const editableMaterials = new Set<PBRMaterial>();
     const tint = (material: unknown): void => {
-      if (material instanceof PBRMaterial && material.name.includes('PV_MAT_Accent')) {
-        material.albedoColor = new Color3(red ?? 1, green ?? 1, blue ?? 1);
+      if (material instanceof PBRMaterial) {
+        const color = paletteColorForMaterial(material.name, palette);
+        if (color === undefined) return;
+        material.albedoColor = new Color3(color[0], color[1], color[2]);
+        editableMaterials.add(material);
       } else if (material instanceof MultiMaterial) {
         for (const child of material.subMaterials) tint(child);
       }
@@ -206,7 +230,17 @@ export class BabylonFighterAssetAdapter implements FighterAssetAdapter<
     for (const mesh of meshes) {
       tint(mesh.material);
     }
-    return { entries, meshes };
+    if (editableMaterials.size < 4) {
+      entries.dispose();
+      throw new Error('Roster fighter editable material inventory is incomplete');
+    }
+    return {
+      entries,
+      meshes,
+      variant,
+      marker: palette.marker,
+      editableMaterials: [...editableMaterials],
+    };
   }
 
   public disposeInstance(instance: BabylonFighterInstance): void {

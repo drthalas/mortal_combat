@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { CombatEvent, MatchSnapshot, ParticipantSnapshot, WorldSnapshot } from '@mk/protocol';
 
-import { ClientReplica } from '../src/net/replica/client-replica.js';
+import { ClientReplica, directionalHitSemantic } from '../src/net/replica/client-replica.js';
 
 const localId = '00000000-0000-4000-8000-000000000001';
 const remoteId = '00000000-0000-4000-8000-000000000002';
@@ -247,7 +247,7 @@ describe('ClientReplica', () => {
     expect(replica.applySnapshot(next).map((entry) => entry.eventSequence)).toEqual([2]);
     expect(replica.applySnapshot(next)).toEqual([]);
     expect(replica.renderParticipants(1_150).get(remoteId)?.presentationCue).toMatchObject({
-      semantic: 'hit',
+      semantic: 'hitLeft',
       eventSequence: 2,
     });
   });
@@ -280,7 +280,9 @@ describe('ClientReplica', () => {
 
     expect(replica.applySnapshot(hitSnapshot)).toEqual([hit]);
     expect(replica.applySnapshot(hitSnapshot)).toEqual([]);
-    expect(replica.renderParticipants(1_100).get(remoteId)?.presentationCue?.semantic).toBe('hit');
+    expect(replica.renderParticipants(1_100).get(remoteId)?.presentationCue?.semantic).toBe(
+      'hitRight',
+    );
 
     replica.applySnapshot(
       snapshot(
@@ -321,5 +323,55 @@ describe('ClientReplica', () => {
       semantic: 'reset',
       eventSequence: 1,
     });
+  });
+
+  it('derives directional reactions and terminal outcomes from replicated facts only', () => {
+    const event: CombatEvent = {
+      eventId: '00000000-0000-4000-8000-000000000009',
+      eventSequence: 9,
+      serverTick: 10,
+      type: 'hit',
+      actorParticipantId: localId,
+      targetParticipantId: remoteId,
+      attack: 'heavy',
+      healthDelta: -18,
+    };
+    const fromLeft = snapshot(
+      10,
+      1_000,
+      -1,
+      0,
+      0,
+      { position: { x: -1, z: 0 } },
+      { position: { x: 0, z: 0 }, facing: { x: 0, z: 1 } },
+    );
+    const fromRight = snapshot(
+      10,
+      1_000,
+      1,
+      0,
+      0,
+      { position: { x: 1, z: 0 } },
+      { position: { x: 0, z: 0 }, facing: { x: 0, z: 1 } },
+    );
+    expect(directionalHitSemantic(event, fromLeft)).toBe('hitLeft');
+    expect(directionalHitSemantic(event, fromRight)).toBe('hitRight');
+
+    const replica = new ClientReplica(localId, snapshot(0, 900, -2, 2, 0), config);
+    replica.applySnapshot(
+      snapshot(
+        20,
+        1_000,
+        -2,
+        2,
+        0,
+        {},
+        {},
+        { phase: 'match_result', winnerParticipantId: localId, resultReason: 'knockout' },
+      ),
+    );
+    const rendered = replica.renderParticipants(1_050);
+    expect(rendered.get(localId)?.outcome).toBe('victory');
+    expect(rendered.get(remoteId)?.outcome).toBe('defeat');
   });
 });

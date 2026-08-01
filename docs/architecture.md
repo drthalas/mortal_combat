@@ -1,6 +1,6 @@
 # Technical Architecture
 
-**Status**: Accepted / Frozen under ALE-337; primitive, playable-combat, and one-fighter presentation subsets implemented under ALE-338/ALE-339/ALE-340
+**Status**: Accepted / Frozen under ALE-337; primitive, playable-combat, test-fighter pipeline, and first roster-quality presentation subsets implemented under ALE-338/ALE-339/ALE-340/ALE-342
 **Date**: 2026-07-31
 **Detailed package**: [`specs/002-technical-architecture`](../specs/002-technical-architecture/)
 
@@ -13,7 +13,7 @@
 - Persistence: none for technical MVP; Redis/PostgreSQL deferred.
 - Repository: implemented `pnpm` workspace with `apps/web`, `apps/game-server`, `packages/game-core`, `packages/protocol`, `packages/game-config` and test zones.
 
-MK-004 implements the primitive guest/room/movement/reconnect subset. MK-005 adds the first server-authoritative light/heavy/block combat loop, waiting-arena flow, best-of-three lifecycle, fighting UI shell and reconnect-safe combat events. Final fighter/arena content, Energy/special systems, persistence, load targets, and Railway topology remain unimplemented.
+MK-004 implements the primitive guest/room/movement/reconnect subset. MK-005 adds the first server-authoritative light/heavy/block combat loop, waiting-arena flow, best-of-three lifecycle, fighting UI shell and reconnect-safe combat events. MK-006A proves the technical asset pipeline; MK-006B replaces its runtime mannequin with one original roster-quality fighter and presentation-only feedback. The other three fighters, production arena, Energy/special systems, persistence, load targets, and Railway topology remain unimplemented.
 
 ## Runtime Boundaries
 
@@ -56,10 +56,11 @@ No deployment is performed in MK-003. A later authorized phase connects both Rai
 - [ADR-0004 — Railway topology](./decisions/ADR-0004-railway-mvp-topology.md)
 - [ADR-0005 — Shared locomotion and authoritative combat](./decisions/ADR-0005-shared-locomotion-authoritative-combat.md)
 - [ADR-0006 — Versioned Blender fighter pipeline](./decisions/ADR-0006-versioned-blender-fighter-pipeline.md)
+- [ADR-0007 — First roster-fighter presentation pipeline](./decisions/ADR-0007-first-roster-fighter-presentation-pipeline.md)
 
 ## MVP Sequence
 
-Repository shell → deterministic shared core/protocol → primitive physical two-client movement → playable authoritative 1×1 combat → four-fighter/arena presentation → Railway validation → evidence package. Future 2×2/3×3 is shape-compatible but not implemented.
+Repository shell → deterministic shared core/protocol → primitive physical two-client movement → playable authoritative 1×1 combat → test-fighter pipeline → one roster-quality fighter proof → remaining fighters/arena presentation → Railway validation → evidence package. Future 2×2/3×3 is shape-compatible but not implemented.
 
 See [roadmap.md](../specs/002-technical-architecture/roadmap.md) and [risk-register.md](../specs/002-technical-architecture/risk-register.md).
 
@@ -96,3 +97,26 @@ See [MK-005 test report](../specs/004-playable-combat/test-report.md), [network 
 - Clean Blender exports are semantically stable but not guaranteed byte-identical. The exact cross-platform-tested GLB is checksum-pinned, and a byte-different rebuild intentionally requires renewed evidence.
 
 See [MK-006A test report](../specs/005-test-fighter-pipeline/test-report.md), [asset contract](../specs/005-test-fighter-pipeline/contracts/fighter-asset.md), and [traceability](../specs/005-test-fighter-pipeline/traceability.md). No server/protocol/config, dependency/lockfile, final roster/arena, Railway, or deployment change is added by MK-006A.
+
+## MK-006B implementation evidence
+
+- A separate bounded Blender workflow creates original `kestrel-vale` source, three 1024² PBR
+  atlases, five review sheets, a 39-bone/38-deform-bone rig, 17 runtime actions plus one validation
+  action, a strict manifest/report, and a self-contained GLB without changing frozen MK-006A output.
+- The `3,086,704 B` GLB contains one skinned mesh, four primitives/materials, 17,768 triangles,
+  10,654 exported vertices, three embedded images, and zero external buffer/image reference. All
+  gameplay clips are in place; server snapshots/events continue to own transforms and outcomes.
+- The browser loads the exact GLB once and creates two isolated animation/material/marker instances.
+  Event-sequence deduplication drives compact hit sparks/block cues, ≤70 ms animation-only hold,
+  ≤0.08 m non-stacking camera shake with a persistent off preference, and metadata-only audio hooks.
+- Physical Mac Mini Chrome/WebGPU and Windows laptop Edge/WebGL2 each observed all 17 semantics,
+  one load/fetch and two instances. Both HUDs settled at 60 FPS; Windows recorded only 583.7 ms below
+  30 FPS during warm-up. Forty-two authoritative events, results, rematch and reconnect matched with
+  zero cross-client/resource/result mismatch.
+- The full MK-006B binary diff is `20,055,115 B` under its 20 MiB gate; 35 provenance records cover
+  every retained content class and dependency. Regular Git remains accepted only for this phase.
+
+See [MK-006B test report](../specs/006-roster-quality-fighter/test-report.md),
+[asset contract](../specs/006-roster-quality-fighter/contracts/roster-fighter-contract.md), and
+[traceability](../specs/006-roster-quality-fighter/traceability.md). No server/protocol/config,
+dependency/lockfile, other fighter, production arena, Railway, or deployment change is added.

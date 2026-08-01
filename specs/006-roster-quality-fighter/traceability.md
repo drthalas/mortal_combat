@@ -1,0 +1,35 @@
+# Traceability: ALE-342 / MK-006B
+
+This living matrix is completed against the exact final diff. The canonical requirement set is `spec.md`; the authoritative task order is `tasks.md`.
+
+| Area                            | Requirements                  | Implementation                                                      | Verification/evidence                                     | Status   |
+| ------------------------------- | ----------------------------- | ------------------------------------------------------------------- | --------------------------------------------------------- | -------- |
+| Original identity/concept       | FR-001–FR-005, SC-001         | `fighter-concept.md`, Blender concept/turnaround, manifest palettes | T009–T013, visual/grayscale/IP review                     | Verified |
+| Model/material/rig              | FR-006–FR-015, SC-002–SC-004  | MK-006B Blender workflow, source/textures/GLB/reports               | T014–T021, Blender reopen, five render sheets             | Verified |
+| Animation                       | FR-016–FR-020, SC-005         | 17 clips, runtime controller, animation map                         | T015/T018/T020/T022/T025/T030, both-client state coverage | Verified |
+| Runtime asset/palettes/fallback | FR-021–FR-022, FR-028, SC-006 | manifest/parser/cache/instance materials/markers/fallback           | T023/T024/T028/T029/T032, exact load/fetch evidence       | Verified |
+| Combat presentation/authority   | FR-023–FR-027, SC-007         | directional reactions, compact effects, hit stop, camera, hooks     | T025–T033, 42 matching events and unchanged server diff   | Verified |
+| Cross-platform/performance      | FR-029–FR-034, SC-008–SC-009  | evidence schema/runner and exact physical two-client run            | T034–T039, Mac/WebGPU + physical Windows/WebGL2           | Verified |
+| Provenance/storage/LOD          | FR-035–FR-036, SC-010         | provenance, budgets, binary audit                                   | T014/T019/T040/T045, 35 entries / 17 binaries             | Verified |
+| Full package/scope/review       | FR-037–FR-039, SC-011–SC-012  | SpecKit/docs/log/report                                             | T041–T046, final checks/diff/Linear audit                 | Verified |
+
+## Changed-file accounting
+
+| Changed path(s)                                                                                                                                               | Requirement/task mapping                                                   | Verification                                                                         |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `.specify/feature.json`, `specs/006-roster-quality-fighter/**`                                                                                                | FR-037–FR-039; Full SpecKit specify/clarify/plan/tasks, contracts, reports | 16/16 checklist, 51 FR/SC mapped to 46 tasks, local-link/JSON/doc tests              |
+| `docs/decisions/ADR-0007-first-roster-fighter-presentation-pipeline.md`                                                                                       | FR-021–FR-027, FR-035; reusable asset/presentation boundary                | ADR review, architecture consistency                                                 |
+| `docs/game-design-document.md`, `docs/architecture.md`, `docs/context-map.md`, `docs/implementation-log.md`                                                   | T041–T042; living behavior/architecture/navigation/milestone               | documentation tests and scope review                                                 |
+| `tools/blender/build-roster-fighter.sh`, `build_roster_fighter.py`, `roster_fighter_pipeline.py`, `validate_roster_fighter.py`, `tools/blender/README.md`     | FR-006–FR-020, FR-035; bounded source→GLB workflow                         | Blender 4.5.12 build/reopen pass, version/root checks, provenance-only pass          |
+| `tools/assets/validate-roster-fighter-assets.mjs`, `package.json`                                                                                             | FR-029, FR-035–FR-036; strict validation entrypoints without dependency    | MK-006A and MK-006B validators; dependency/lockfile diff audit                       |
+| `assets/fighters/kestrel-vale/**`, `apps/web/public/assets/fighters/kestrel-vale/**`                                                                          | FR-001–FR-022, FR-035–FR-036; original retained source/export/evidence     | five review sheets, physical screenshots, checksums, 17-file/20 MiB audit            |
+| `apps/web/src/game/fighter-definition.ts`, `fighter-asset-loader.ts`, `fighter-animation-controller.ts`, `fighter-presentation.ts`, `primitive-scene.ts`      | FR-021–FR-028; strict manifest/cache/17-state/presentation/fallback        | focused unit tests, physical exact-artifact evidence, fallback smoke                 |
+| `apps/web/src/net/replica/client-replica.ts`, `apps/web/src/app/App.tsx`, `apps/web/src/styles.css`                                                           | FR-023–FR-027; authoritative cue mapping, outcomes and camera preference   | replica/presentation tests, camera-off evidence, unchanged-server audit              |
+| `apps/web/tests/fighter-*.test.ts`, `apps/web/tests/network-client.test.ts`, `apps/web/tests/replica.test.ts`                                                 | FR-029; test-first runtime contracts/regressions                           | full Vitest suite                                                                    |
+| `packages/observability/src/evidence.ts`, `tests/evidence/evidence.schema.json`, `tests/evidence/run-two-client.cjs`, `tests/evidence/mk006b-2026-08-01.json` | FR-030–FR-034; safe physical two-client record                             | schema/asset/doc validators, 17 states, 42 matching events, zero console errors      |
+| `tests/contract/documentation.test.ts`, `tests/contract/package-boundaries.test.ts`                                                                           | FR-029, FR-035–FR-039; JSON/link/scope/binary gates                        | full contract suite                                                                  |
+| `assets/fighters/prototype-vanguard/provenance.json`                                                                                                          | FR-029/FR-035 regression integrity for shared README/runner                | only two shared-dependency SHA-256 values refreshed; frozen MK-006A validator passes |
+
+No changed path belongs to the game server, protocol, game config/core, dependency manifests other
+than root validation scripts, lockfile, Railway/deployment, other fighters, production arena,
+special-move, or full VFX/audio scope.

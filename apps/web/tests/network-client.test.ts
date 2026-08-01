@@ -29,7 +29,7 @@ describe('fighting-game shell contract', () => {
     const styles = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
 
     for (const required of [
-      'MK-005 · PLAYABLE COMBAT',
+      'MK-006B · ROSTER FIGHTER',
       'Ожидание соперника',
       'Health',
       'Guard',
@@ -39,6 +39,8 @@ describe('fighting-game shell contract', () => {
       'fighting-shell',
       'hud-fighter',
       'maxPendingInputs',
+      'camera-shake-toggle',
+      'fighter-presentation-metrics',
     ]) {
       expect(app).toContain(required);
     }

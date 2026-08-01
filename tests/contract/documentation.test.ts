@@ -110,7 +110,89 @@ describe('documentation artifacts', () => {
     expect(fighterAsset.clients.every(({ maxBelow30Ms }) => maxBelow30Ms <= 5_000)).toBe(true);
     expect(fighterAsset.screenshots.every((path) => existsSync(path))).toBe(true);
 
-    for (const evidence of [mk004, mk005, mk006a]) {
+    const mk006b = JSON.parse(
+      readFileSync('tests/evidence/mk006b-2026-08-01.json', 'utf8'),
+    ) as Record<string, unknown>;
+    expect(mk006b).toMatchObject({
+      feature: 'MK-006B',
+      protocolVersion: 2,
+      configIdentity: 'mk005-v1',
+      windowsRoute: {
+        physicalAttempted: true,
+        physicalResult: 'available',
+        used: 'physical',
+      },
+      fighterAsset: {
+        assetId: 'kestrel-vale',
+        assetVersion: '1.0.0',
+        pipelineVersion: 'mk006b-blender-1',
+        clients: [
+          {
+            status: 'ready',
+            loadCount: 1,
+            fetchCount: 1,
+            instanceCount: 2,
+            role: 'mac-local',
+            graphicsApi: 'webgpu',
+          },
+          {
+            status: 'ready',
+            loadCount: 1,
+            fetchCount: 1,
+            instanceCount: 2,
+            role: 'windows-remote',
+            graphicsApi: 'webgl2',
+          },
+        ],
+        palettes: { sharedGlb: true, valueSeparated: true, result: 'pass' },
+        presentation: {
+          duplicateCues: 0,
+          maxHitStopMs: 70,
+          maxCameraShakeMeters: 0.08,
+          cameraShakeOffMaxMeters: 0,
+          result: 'pass',
+        },
+        authority: {
+          eventMismatch: 0,
+          resourceMismatch: 0,
+          resultMismatch: 0,
+          result: 'pass',
+        },
+        fallbackSmoke: 'pass',
+        result: 'pass',
+      },
+      combat: { uniqueEvents: 42, eventOrderViolations: 0, result: 'pass' },
+      reconnect: { resumed: true, duplicateEffectObserved: false },
+      result: 'pass',
+    });
+    const rosterAsset = mk006b.fighterAsset as {
+      clients: Array<{ maxBelow30Ms: number }>;
+      screenshots: string[];
+      stateCoverage: string[];
+    };
+    expect(rosterAsset.stateCoverage).toEqual([
+      'idle',
+      'forward',
+      'backward',
+      'strafeLeft',
+      'strafeRight',
+      'turn',
+      'light',
+      'heavy',
+      'block',
+      'blockedHit',
+      'guardBreak',
+      'hitLeft',
+      'hitRight',
+      'knockout',
+      'reset',
+      'victory',
+      'defeat',
+    ]);
+    expect(rosterAsset.clients.every(({ maxBelow30Ms }) => maxBelow30Ms <= 5_000)).toBe(true);
+    expect(rosterAsset.screenshots.every((path) => existsSync(path))).toBe(true);
+
+    for (const evidence of [mk004, mk005, mk006a, mk006b]) {
       expect(evidence.environment).toBeInstanceOf(Array);
       expect(evidence.environment).toHaveLength(2);
       expect(JSON.stringify(evidence)).not.toMatch(

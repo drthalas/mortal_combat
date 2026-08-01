@@ -49,8 +49,8 @@ describe('shared core boundary', () => {
   });
 });
 
-describe('MK-005/MK-006A scope boundary', () => {
-  it('adds no unreviewed runtime dependency and permits only the declared prototype binary', () => {
+describe('MK-005/MK-006A/MK-006B scope boundary', () => {
+  it('adds no unreviewed runtime dependency and permits only the declared fighter binaries', () => {
     const repositoryRoot = join(import.meta.dirname, '../..');
     const manifests = [
       'apps/web/package.json',
@@ -73,6 +73,7 @@ describe('MK-005/MK-006A scope boundary', () => {
     const binaryAsset = /\.(?:glb|gltf|fbx|obj|blend|png|jpe?g|webp|gif|mp3|wav|ogg|mp4)$/iu;
     const webFiles = allFiles(join(repositoryRoot, 'apps/web'));
     const allowedWebBinaries = [
+      join(repositoryRoot, 'apps/web/public/assets/fighters/kestrel-vale/kestrel-vale.glb'),
       join(
         repositoryRoot,
         'apps/web/public/assets/fighters/prototype-vanguard/prototype-vanguard.glb',
@@ -83,6 +84,8 @@ describe('MK-005/MK-006A scope boundary', () => {
     );
 
     const fighterRoots = [
+      join(repositoryRoot, 'assets/fighters/kestrel-vale'),
+      join(repositoryRoot, 'apps/web/public/assets/fighters/kestrel-vale'),
       join(repositoryRoot, 'assets/fighters/prototype-vanguard'),
       join(repositoryRoot, 'apps/web/public/assets/fighters/prototype-vanguard'),
     ];

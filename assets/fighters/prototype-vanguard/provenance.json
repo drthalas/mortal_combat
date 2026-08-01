@@ -208,7 +208,7 @@
       "origin": "project-authored",
       "path": "tools/blender/README.md",
       "redistribution": "allowed",
-      "sha256": "560f0c2daf3ed39d581bbbaa6e9a7621f3c3d8cfbe38de9746950240982d4ac3",
+      "sha256": "7a73934cad7cdb17c4e4fbd8d9b6ce2ba73efdf9ee61ea93b27c58c44b7d8e0e",
       "sourceVersion": "1.0.0"
     },
     {
@@ -236,7 +236,7 @@
       "origin": "project-authored",
       "path": "tests/evidence/run-two-client.cjs",
       "redistribution": "allowed",
-      "sha256": "42cdcd39b66721d0a90cb9795096e853687921142ad5911f188c77bc41faa6c8",
+      "sha256": "95a49e436937221e397a6acb963101cd94ab33a7957dd49987007d61d5fd7887",
       "sourceVersion": "1.0.0"
     },
     {

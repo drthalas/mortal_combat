@@ -1,0 +1,406 @@
+{
+  "assetId": "kestrel-vale",
+  "assetVersion": "1.0.0",
+  "biography": "A former freight-ring marshal who turned load-control discipline into a grounded close-range fighting style.",
+  "bounds": {
+    "max": [1.18559992313385, 0.27113404870033264, 1.9590001106262207],
+    "min": [-1.18559992313385, -0.3567299246788025, 0.0]
+  },
+  "budgets": {
+    "binaryDiffBytes": 20971520,
+    "decodedTextureBytes": 12582912,
+    "deformBones": 48,
+    "glbBytes": 8388608,
+    "materialSlots": 5,
+    "maxInfluences": 4,
+    "sourceBytes": 10485760,
+    "triangles": 20000,
+    "vertices": 14000
+  },
+  "clips": {
+    "backward": {
+      "action": "KV_locomotion_backward",
+      "blendInSeconds": 0.12,
+      "durationSeconds": 1.0,
+      "loop": true,
+      "markers": {},
+      "priority": 20,
+      "rootMotion": "none",
+      "rootTranslationMeters": 0.0,
+      "rootYawDegrees": 0.0
+    },
+    "block": {
+      "action": "KV_block_idle",
+      "blendInSeconds": 0.12,
+      "durationSeconds": 1.0,
+      "loop": true,
+      "markers": {},
+      "priority": 50,
+      "rootMotion": "none",
+      "rootTranslationMeters": 0.0,
+      "rootYawDegrees": 0.0
+    },
+    "blockedHit": {
+      "action": "KV_hit_blocked",
+      "blendInSeconds": 0.04,
+      "durationSeconds": 0.36666666666666664,
+      "loop": false,
+      "markers": {},
+      "priority": 70,
+      "rootMotion": "none",
+      "rootTranslationMeters": 0.0,
+      "rootYawDegrees": 0.0
+    },
+    "defeat": {
+      "action": "KV_defeat",
+      "blendInSeconds": 0.08,
+      "durationSeconds": 1.5,
+      "loop": false,
+      "markers": {},
+      "priority": 100,
+      "rootMotion": "none",
+      "rootTranslationMeters": 0.0,
+      "rootYawDegrees": 0.0
+    },
+    "forward": {
+      "action": "KV_locomotion_forward",
+      "blendInSeconds": 0.12,
+      "durationSeconds": 0.8,
+      "loop": true,
+      "markers": {},
+      "priority": 20,
+      "rootMotion": "none",
+      "rootTranslationMeters": 0.0,
+      "rootYawDegrees": 0.0
+    },
+    "guardBreak": {
+      "action": "KV_guard_break",
+      "blendInSeconds": 0.08,
+      "durationSeconds": 0.5666666666666667,
+      "loop": false,
+      "markers": {},
+      "priority": 85,
+      "rootMotion": "none",
+      "rootTranslationMeters": 0.0,
+      "rootYawDegrees": 0.0
+    },
+    "heavy": {
+      "action": "KV_attack_heavy",
+      "blendInSeconds": 0.08,
+      "durationSeconds": 0.9,
+      "loop": false,
+      "markers": {
+        "contact": 13,
+        "recovery": 16,
+        "windup": 10
+      },
+      "priority": 60,
+      "rootMotion": "none",
+      "rootTranslationMeters": 0.0,
+      "rootYawDegrees": 0.0
+    },
+    "hitLeft": {
+      "action": "KV_hit_left",
+      "blendInSeconds": 0.04,
+      "durationSeconds": 0.4666666666666667,
+      "loop": false,
+      "markers": {},
+      "priority": 80,
+      "rootMotion": "none",
+      "rootTranslationMeters": 0.0,
+      "rootYawDegrees": 0.0
+    },
+    "hitRight": {
+      "action": "KV_hit_right",
+      "blendInSeconds": 0.04,
+      "durationSeconds": 0.4666666666666667,
+      "loop": false,
+      "markers": {},
+      "priority": 80,
+      "rootMotion": "none",
+      "rootTranslationMeters": 0.0,
+      "rootYawDegrees": 0.0
+    },
+    "idle": {
+      "action": "KV_idle_combat",
+      "blendInSeconds": 0.14,
+      "durationSeconds": 2.0,
+      "loop": true,
+      "markers": {},
+      "priority": 10,
+      "rootMotion": "none",
+      "rootTranslationMeters": 0.0,
+      "rootYawDegrees": 0.0
+    },
+    "knockout": {
+      "action": "KV_knockout",
+      "blendInSeconds": 0.08,
+      "durationSeconds": 1.2333333333333334,
+      "loop": false,
+      "markers": {},
+      "priority": 90,
+      "rootMotion": "none",
+      "rootTranslationMeters": 0.0,
+      "rootYawDegrees": 0.0
+    },
+    "light": {
+      "action": "KV_attack_light",
+      "blendInSeconds": 0.08,
+      "durationSeconds": 0.43333333333333335,
+      "loop": false,
+      "markers": {
+        "contact": 6,
+        "recovery": 8,
+        "windup": 4
+      },
+      "priority": 60,
+      "rootMotion": "none",
+      "rootTranslationMeters": 0.0,
+      "rootYawDegrees": 0.0
+    },
+    "reset": {
+      "action": "KV_round_reset",
+      "blendInSeconds": 0.08,
+      "durationSeconds": 0.9,
+      "loop": false,
+      "markers": {},
+      "priority": 95,
+      "rootMotion": "none",
+      "rootTranslationMeters": 0.0,
+      "rootYawDegrees": 0.0
+    },
+    "strafeLeft": {
+      "action": "KV_strafe_left",
+      "blendInSeconds": 0.12,
+      "durationSeconds": 0.9333333333333333,
+      "loop": true,
+      "markers": {},
+      "priority": 20,
+      "rootMotion": "none",
+      "rootTranslationMeters": 0.0,
+      "rootYawDegrees": 0.0
+    },
+    "strafeRight": {
+      "action": "KV_strafe_right",
+      "blendInSeconds": 0.12,
+      "durationSeconds": 0.9333333333333333,
+      "loop": true,
+      "markers": {},
+      "priority": 20,
+      "rootMotion": "none",
+      "rootTranslationMeters": 0.0,
+      "rootYawDegrees": 0.0
+    },
+    "turn": {
+      "action": "KV_turn_support",
+      "blendInSeconds": 0.12,
+      "durationSeconds": 0.8,
+      "loop": true,
+      "markers": {},
+      "priority": 30,
+      "rootMotion": "none",
+      "rootTranslationMeters": 0.0,
+      "rootYawDegrees": 0.0
+    },
+    "victory": {
+      "action": "KV_victory",
+      "blendInSeconds": 0.08,
+      "durationSeconds": 1.7666666666666666,
+      "loop": false,
+      "markers": {},
+      "priority": 100,
+      "rootMotion": "none",
+      "rootTranslationMeters": 0.0,
+      "rootYawDegrees": 0.0
+    }
+  },
+  "coordinateSystem": {
+    "forward": "+Z",
+    "heightMeters": 1.9590001106262207,
+    "pivot": "ground-between-feet",
+    "rootMotion": "none",
+    "unit": "meter",
+    "up": "+Y"
+  },
+  "displayName": "Kestrel Vale",
+  "fallback": {
+    "heightMeters": 2.1,
+    "radiusMeters": 0.48,
+    "type": "capsule"
+  },
+  "geometry": {
+    "materialSlots": 4,
+    "meshes": 1,
+    "primitives": 4,
+    "triangles": 17768,
+    "vertices": 10654
+  },
+  "glb": {
+    "bytes": 3086704,
+    "repositoryPath": "apps/web/public/assets/fighters/kestrel-vale/kestrel-vale.glb",
+    "sha256": "a0d9c34b6b3074645c99e781839874ce32f8d5e21e6d40e4148f909f2eb0eae3",
+    "url": "/assets/fighters/kestrel-vale/kestrel-vale.glb"
+  },
+  "pipelineVersion": "mk006b-blender-1",
+  "presentation": {
+    "audioHooks": {
+      "blocked": "impact.blocked",
+      "heavy": "impact.heavy",
+      "light": "impact.light"
+    },
+    "effectLifetimeMs": 180,
+    "maxCameraShakeMeters": 0.08,
+    "maxCameraShakeMs": 90,
+    "maxHitStopMs": 70
+  },
+  "provenancePath": "assets/fighters/kestrel-vale/provenance.json",
+  "schemaVersion": 2,
+  "skeleton": {
+    "armatureName": "KV_Armature",
+    "bones": [
+      "KV_root",
+      "KV_hips",
+      "KV_spine",
+      "KV_spine_02",
+      "KV_chest",
+      "KV_neck",
+      "KV_head",
+      "KV_clavicle.L",
+      "KV_upper_arm.L",
+      "KV_upper_arm_twist.L",
+      "KV_forearm.L",
+      "KV_forearm_twist.L",
+      "KV_hand.L",
+      "KV_thumb.L",
+      "KV_index.L",
+      "KV_middle.L",
+      "KV_pinky.L",
+      "KV_clavicle.R",
+      "KV_upper_arm.R",
+      "KV_upper_arm_twist.R",
+      "KV_forearm.R",
+      "KV_forearm_twist.R",
+      "KV_hand.R",
+      "KV_thumb.R",
+      "KV_index.R",
+      "KV_middle.R",
+      "KV_pinky.R",
+      "KV_thigh.L",
+      "KV_thigh_twist.L",
+      "KV_shin.L",
+      "KV_shin_twist.L",
+      "KV_foot.L",
+      "KV_toe.L",
+      "KV_thigh.R",
+      "KV_thigh_twist.R",
+      "KV_shin.R",
+      "KV_shin_twist.R",
+      "KV_foot.R",
+      "KV_toe.R"
+    ],
+    "deformBones": 38,
+    "maxInfluences": 2,
+    "prototypeRetargetMap": {
+      "PV_chest": "KV_chest",
+      "PV_clavicle.L": "KV_clavicle.L",
+      "PV_clavicle.R": "KV_clavicle.R",
+      "PV_foot.L": "KV_foot.L",
+      "PV_foot.R": "KV_foot.R",
+      "PV_forearm.L": "KV_forearm.L",
+      "PV_forearm.R": "KV_forearm.R",
+      "PV_hand.L": "KV_hand.L",
+      "PV_hand.R": "KV_hand.R",
+      "PV_head": "KV_head",
+      "PV_hips": "KV_hips",
+      "PV_neck": "KV_neck",
+      "PV_root": "KV_root",
+      "PV_shin.L": "KV_shin.L",
+      "PV_shin.R": "KV_shin.R",
+      "PV_spine": "KV_spine",
+      "PV_thigh.L": "KV_thigh.L",
+      "PV_thigh.R": "KV_thigh.R",
+      "PV_upper_arm.L": "KV_upper_arm.L",
+      "PV_upper_arm.R": "KV_upper_arm.R"
+    },
+    "rootBone": "KV_root",
+    "semanticMap": {
+      "chest": "KV_chest",
+      "head": "KV_head",
+      "hips": "KV_hips",
+      "leftFoot": "KV_foot.L",
+      "leftForearm": "KV_forearm.L",
+      "leftHand": "KV_hand.L",
+      "leftShin": "KV_shin.L",
+      "leftThigh": "KV_thigh.L",
+      "leftUpperArm": "KV_upper_arm.L",
+      "neck": "KV_neck",
+      "rightFoot": "KV_foot.R",
+      "rightForearm": "KV_forearm.R",
+      "rightHand": "KV_hand.R",
+      "rightShin": "KV_shin.R",
+      "rightThigh": "KV_thigh.R",
+      "rightUpperArm": "KV_upper_arm.R",
+      "root": "KV_root",
+      "spine": "KV_spine",
+      "spineUpper": "KV_spine_02"
+    },
+    "skinName": "KV_Skin"
+  },
+  "source": {
+    "bytes": 6706722,
+    "repositoryPath": "assets/fighters/kestrel-vale/source/kestrel-vale.blend",
+    "sha256": "4436052178a5aa4884e49be8e99c78527725e22eedf632e7f2dc44b9c166dcc7"
+  },
+  "textures": [
+    {
+      "bytes": 122726,
+      "colorSpace": "sRGB",
+      "embedded": true,
+      "height": 1024,
+      "repositoryPath": "assets/fighters/kestrel-vale/textures/kestrel-vale-base-color.png",
+      "semantic": "baseColor",
+      "sha256": "23696933571aab3b2e080f7d6fbf82f02773bd0cfca531b58b6f4a21216aebb4",
+      "width": 1024
+    },
+    {
+      "bytes": 671004,
+      "colorSpace": "Non-Color",
+      "embedded": true,
+      "height": 1024,
+      "repositoryPath": "assets/fighters/kestrel-vale/textures/kestrel-vale-normal.png",
+      "semantic": "normal",
+      "sha256": "27b7c47bc99b2ff8bbccfb7b1deb2279576e83b4834067a4cdafd10ad97aab30",
+      "width": 1024
+    },
+    {
+      "bytes": 182807,
+      "colorSpace": "Non-Color",
+      "embedded": true,
+      "height": 1024,
+      "repositoryPath": "assets/fighters/kestrel-vale/textures/kestrel-vale-metallic-roughness.png",
+      "semantic": "metallicRoughness",
+      "sha256": "0b499611023d66961d5a9c8409d3d339783fe9045adcd175a5524be2c5e01774",
+      "width": 1024
+    }
+  ],
+  "validationReportPath": "assets/fighters/kestrel-vale/reports/validation-report.json",
+  "variants": {
+    "amber": {
+      "accent": [1.0, 0.3, 0.1],
+      "base": [1.0, 0.92, 0.82],
+      "marker": "solid-chevron",
+      "metal": [0.42, 0.27, 0.18],
+      "secondary": [1.0, 0.88, 0.68],
+      "valueClass": "light-cloth"
+    },
+    "cyan": {
+      "accent": [0.08, 0.78, 0.7],
+      "base": [0.94, 0.84, 0.76],
+      "marker": "double-bars",
+      "metal": [0.68, 0.76, 0.8],
+      "secondary": [0.6, 0.7, 0.72],
+      "valueClass": "dark-cloth"
+    }
+  },
+  "visualRole": "Asymmetric pressure fighter with an open face, raised left collar, split mantle, broad gloves, and wedge boots."
+}

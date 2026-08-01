@@ -222,3 +222,49 @@ ALE-339 / MK-005 начат от merge-коммита MK-004 в отдельно
 - Добавлены Full SpecKit, ADR-0006, provenance manifest, asset budgets/binary policy, source/export/renders, runtime presentation integration, tests и safe evidence.
 - Server/protocol/config, authoritative combat, dependency/lockfile, Railway/deployment, final roster/arena/VFX/audio и следующий content phase не менялись.
 - Статус: `Ready for Review`. Commit/push/PR/merge остаются запрещены до отдельного `Accepted / Frozen` по неизменённому diff.
+
+## 2026-08-01 — Реализован first roster-quality fighter proof
+
+### Итог
+
+По ALE-342 / MK-006B выполнен Full SpecKit и создан один original roster-quality fighter,
+`kestrel-vale`, вместо технического mannequin. Фаза доказывает улучшенный model/material/rig/animation
+pipeline и presentation-only интеграцию, не начинает остальных бойцов или production arena.
+
+### Fighter, pipeline и budgets
+
+- Отдельный bounded Blender 4.5.12 LTS workflow создаёт original open-face силуэт, 3×1024² PBR
+  atlases, source `.blend`, 5 review sheets, validation report, provenance, manifest и embedded GLB.
+- Итог: 17,768 tris, 10,654 GLB vertices, 4 materials/primitives, 39 bones / 38 deform,
+  максимум 2 influences, zero topology/weight/root-drift finding и 17 runtime actions + validation.
+- GLB `3,086,704 B`, source `6,706,722 B`, MK-006B binary diff `20,055,115 B`, cumulative fighter
+  binary `27,178,297 B`; regular Git проходит phase cap, Git LFS недоступен и не подменяется.
+- 35 provenance entries покрывают source/export/textures/renders/evidence/dependencies/tool; official,
+  extracted, paid, credentialed и unknown-license content отсутствует.
+
+### Runtime и authority
+
+- Один exact GLB load/fetch создаёт две independent animation/material instances с amber/cyan value
+  separation и solid-chevron/double-bars non-color markers.
+- Presentation отображает 17 semantics, directional hit, victory/defeat, compact hit/block cues,
+  ≤70 ms animation-only hit hold и non-stacking camera shake ≤0.08 m с доступным persistent off.
+- Существующие protocol v2, server combat/config, damage/Guard/result authority и reconciliation не
+  менялись; repeated snapshots подавляются без duplicate presentation cue.
+
+### Physical evidence
+
+- Обязательный тест выполнен на Mac Mini Chrome 150/WebGPU и физическом Windows 10 laptop Edge
+  150/WebGL2; VM fallback не использовался.
+- Оба клиента увидели все 17 semantics, 1 load/fetch и 2 instances; HUD завершил тест на 60 FPS.
+  Windows warm-up ниже 30 FPS длился 583.7 ms, ниже hard gate 5,000 ms.
+- Два 10-секундных backward hold прошли без reversal/jitter; 42 authoritative events, Guard break,
+  2 KO, victory/defeat, rematch, reconnect и cleanup совпали без event/resource/result mismatch.
+- Camera-off дал ровно 0.00 m displacement; max hit stop 70 ms, max shake 0.08 m, duplicate cues 0.
+
+### Scope и gate
+
+- Добавлены Full SpecKit, ADR-0007, Kestrel Vale source/export/evidence, строгие validators/tests и
+  синхронизация GDD/architecture/context.
+- Не добавлены dependencies/lockfiles, server/protocol/config changes, другие бойцы, special moves,
+  production arena, full VFX/audio, Railway/deployment или публикация.
+- Статус фазы: `Ready for Review`; commit/push/PR/merge запрещены до отдельного Accepted / Frozen.

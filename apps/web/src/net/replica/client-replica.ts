@@ -15,7 +15,10 @@ import type {
   WorldSnapshot,
 } from '@mk/protocol';
 
-import type { FighterPresentationCue } from '../../game/fighter-animation-controller.js';
+import type {
+  FighterPresentationCue,
+  FighterTerminalOutcome,
+} from '../../game/fighter-animation-controller.js';
 
 export type ReplicaConfig = SliceConfig;
 
@@ -42,6 +45,29 @@ export interface RenderParticipant extends ParticipantMotionState {
   readonly rematchRequested: boolean;
   readonly serverTick: number;
   readonly presentationCue?: FighterPresentationCue;
+  readonly outcome?: FighterTerminalOutcome;
+}
+
+export function directionalHitSemantic(
+  event: CombatEvent,
+  snapshot: WorldSnapshot,
+): 'hitLeft' | 'hitRight' {
+  const actor = snapshot.participants.find(
+    (participant) => participant.participantId === event.actorParticipantId,
+  );
+  const target = snapshot.participants.find(
+    (participant) => participant.participantId === event.targetParticipantId,
+  );
+  if (actor === undefined || target === undefined) {
+    return event.eventSequence % 2 === 0 ? 'hitLeft' : 'hitRight';
+  }
+  const toActorX = actor.position.x - target.position.x;
+  const toActorZ = actor.position.z - target.position.z;
+  const signedRight = toActorX * target.facing.z - toActorZ * target.facing.x;
+  if (Math.abs(signedRight) <= 0.0001) {
+    return event.eventSequence % 2 === 0 ? 'hitLeft' : 'hitRight';
+  }
+  return signedRight < 0 ? 'hitLeft' : 'hitRight';
 }
 
 export class ClientReplica {
@@ -151,7 +177,7 @@ export class ClientReplica {
     if (newEvents.length > 0) {
       this.presentedEventSequence = newEvents.at(-1)!.eventSequence;
     }
-    for (const event of newEvents) this.recordPresentationEvent(event, snapshot.serverTick);
+    for (const event of newEvents) this.recordPresentationEvent(event, snapshot);
     if (lifecycleReset) this.recordRoundReset(snapshot);
     this.remember(snapshot);
     this.currentMatch = snapshot.match;
@@ -266,6 +292,13 @@ export class ClientReplica {
       this.presentationCues.delete(metadata.participantId);
     }
     const activeCue = this.presentationCues.get(metadata.participantId);
+    const outcome =
+      this.currentMatch.phase === 'match_result' &&
+      this.currentMatch.winnerParticipantId !== undefined
+        ? this.currentMatch.winnerParticipantId === metadata.participantId
+          ? 'victory'
+          : 'defeat'
+        : undefined;
     return {
       participantId: metadata.participantId,
       displayName: metadata.displayName,
@@ -282,22 +315,31 @@ export class ClientReplica {
       rematchRequested: metadata.rematchRequested,
       serverTick: this.currentServerTick,
       ...(activeCue === undefined ? {} : { presentationCue: activeCue }),
+      ...(outcome === undefined ? {} : { outcome }),
     };
   }
 
-  private recordPresentationEvent(event: CombatEvent, serverTick: number): void {
+  private recordPresentationEvent(event: CombatEvent, snapshot: WorldSnapshot): void {
     if (event.targetParticipantId === undefined) return;
     if (event.type === 'hit') {
       this.presentationCues.set(event.targetParticipantId, {
-        semantic: 'hit',
+        semantic: directionalHitSemantic(event, snapshot),
         eventSequence: event.eventSequence,
-        expiresAtTick: serverTick + Math.ceil(this.config.tickRate * 0.47),
+        expiresAtTick: snapshot.serverTick + Math.ceil(this.config.tickRate * 0.47),
+        ...(event.actorParticipantId === undefined
+          ? {}
+          : { actorParticipantId: event.actorParticipantId }),
+        ...(event.attack === undefined ? {} : { attack: event.attack }),
       });
     } else if (event.type === 'blocked' || event.type === 'guard_broken') {
       this.presentationCues.set(event.targetParticipantId, {
         semantic: 'blockedHit',
         eventSequence: event.eventSequence,
-        expiresAtTick: serverTick + Math.ceil(this.config.tickRate * 0.37),
+        expiresAtTick: snapshot.serverTick + Math.ceil(this.config.tickRate * 0.37),
+        ...(event.actorParticipantId === undefined
+          ? {}
+          : { actorParticipantId: event.actorParticipantId }),
+        ...(event.attack === undefined ? {} : { attack: event.attack }),
       });
     }
   }

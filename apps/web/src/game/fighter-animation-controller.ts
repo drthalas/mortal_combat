@@ -4,10 +4,14 @@ import type { ParticipantSnapshot } from '@mk/protocol';
 import type { FighterAssetManifest, FighterSemantic } from './fighter-definition.js';
 
 export interface FighterPresentationCue {
-  readonly semantic: 'blockedHit' | 'hit' | 'reset';
+  readonly semantic: 'blockedHit' | 'hitLeft' | 'hitRight' | 'reset';
   readonly eventSequence: number;
   readonly expiresAtTick: number;
+  readonly actorParticipantId?: string;
+  readonly attack?: 'light' | 'heavy';
 }
+
+export type FighterTerminalOutcome = 'victory' | 'defeat';
 
 export interface FighterAnimationInput {
   readonly velocity: { readonly x: number; readonly z: number };
@@ -16,17 +20,23 @@ export interface FighterAnimationInput {
   readonly action: ParticipantSnapshot['action'];
   readonly serverTick: number;
   readonly presentationCue?: FighterPresentationCue;
+  readonly outcome?: FighterTerminalOutcome;
+}
+
+function activePresentationCue(input: FighterAnimationInput): FighterPresentationCue | undefined {
+  return input.presentationCue !== undefined &&
+    input.presentationCue.expiresAtTick >= input.serverTick
+    ? input.presentationCue
+    : undefined;
 }
 
 export function selectFighterCue(input: FighterAnimationInput): FighterSemantic {
+  if (input.outcome !== undefined) return input.outcome;
+  const presentationCue = activePresentationCue(input);
+  if (presentationCue?.semantic === 'reset') return 'reset';
   if (input.action.type === 'knocked_out') return 'knockout';
-  if (
-    input.presentationCue !== undefined &&
-    input.presentationCue.expiresAtTick >= input.serverTick
-  ) {
-    return input.presentationCue.semantic;
-  }
-  if (input.action.type === 'guard_break') return 'blockedHit';
+  if (input.action.type === 'guard_break') return 'guardBreak';
+  if (presentationCue !== undefined) return presentationCue.semantic;
   if (input.action.type === 'attacking') return input.action.attack === 'heavy' ? 'heavy' : 'light';
   if (input.action.type === 'blocking') return 'block';
 
@@ -56,7 +66,10 @@ export class FighterAnimationController {
   private readonly groups = new Map<FighterSemantic, AnimationGroup>();
   private readonly weights = new Map<AnimationGroup, number>();
   private transition: Transition | undefined;
-  private semantic?: FighterSemantic;
+  private semantic: FighterSemantic | undefined;
+  private cueSequence: number | undefined;
+  private holdUntilMs = 0;
+  private playbackHeld = false;
 
   public constructor(
     animationGroups: readonly AnimationGroup[],
@@ -71,6 +84,7 @@ export class FighterAnimationController {
       if (group === undefined) throw new Error(`Missing fighter animation ${clip.action}`);
       group.enableBlending = true;
       group.blendingSpeed = clip.blendInSeconds > 0 ? 1 / (60 * clip.blendInSeconds) : 1;
+      group.speedRatio = 1;
       this.groups.set(semantic, group);
       this.weights.set(group, 0);
     }
@@ -82,7 +96,9 @@ export class FighterAnimationController {
 
   public apply(input: FighterAnimationInput): void {
     const semantic = selectFighterCue(input);
-    if (semantic === this.semantic) return;
+    const cue = activePresentationCue(input);
+    const selectedCueSequence = cue?.semantic === semantic ? cue.eventSequence : undefined;
+    if (semantic === this.semantic && selectedCueSequence === this.cueSequence) return;
     const next = this.groups.get(semantic);
     if (next === undefined) throw new Error(`Missing fighter animation semantic ${semantic}`);
     const durationSeconds = this.clips[semantic].blendInSeconds;
@@ -102,9 +118,26 @@ export class FighterAnimationController {
       this.transition = { next, startingWeights, durationSeconds, elapsedSeconds: 0 };
     }
     this.semantic = semantic;
+    this.cueSequence = selectedCueSequence;
   }
 
-  public update(deltaSeconds: number): void {
+  public holdVisuals(durationMs: number, nowMs = performance.now()): void {
+    if (!Number.isFinite(durationMs) || durationMs <= 0) return;
+    this.holdUntilMs = Math.max(this.holdUntilMs, nowMs + Math.min(durationMs, 70));
+  }
+
+  public visualHoldRemainingMs(nowMs = performance.now()): number {
+    return Math.max(0, this.holdUntilMs - nowMs);
+  }
+
+  public update(deltaSeconds: number, nowMs = performance.now()): void {
+    const shouldHold = nowMs < this.holdUntilMs;
+    if (shouldHold !== this.playbackHeld) {
+      this.playbackHeld = shouldHold;
+      for (const group of new Set(this.groups.values())) group.speedRatio = shouldHold ? 0 : 1;
+    }
+    if (shouldHold) return;
+
     const transition = this.transition;
     if (transition === undefined) return;
     transition.elapsedSeconds += Math.max(0, Math.min(deltaSeconds, 0.1));
@@ -125,9 +158,14 @@ export class FighterAnimationController {
   }
 
   public dispose(): void {
-    for (const group of this.groups.values()) group.stop();
+    for (const group of this.groups.values()) {
+      group.speedRatio = 1;
+      group.stop();
+    }
     this.groups.clear();
     this.weights.clear();
     this.transition = undefined;
+    this.holdUntilMs = 0;
+    this.playbackHeld = false;
   }
 }

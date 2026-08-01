@@ -4,40 +4,51 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 
 const remoteCdp =
+  process.env.MK006B_WINDOWS_CDP ??
   process.env.MK006A_WINDOWS_CDP ??
   process.env.MK005_WINDOWS_CDP ??
   process.env.MK004_WINDOWS_CDP ??
   'http://127.0.0.1:9223';
 const localUrl =
+  process.env.MK006B_LOCAL_URL ??
   process.env.MK006A_LOCAL_URL ??
   process.env.MK005_LOCAL_URL ??
   process.env.MK004_LOCAL_URL ??
   'http://127.0.0.1:5173';
 const lanUrl =
+  process.env.MK006B_LAN_URL ??
   process.env.MK006A_LAN_URL ??
   process.env.MK005_LAN_URL ??
   process.env.MK004_LAN_URL ??
   'http://192.168.1.72:5173';
 const evidenceFeature = process.env.MK_EVIDENCE_FEATURE ?? 'MK-005';
-const collectFighterAsset = evidenceFeature === 'MK-006A';
-const backwardHoldMs = Number(
-  process.env.MK006A_BACKWARD_HOLD_MS ?? process.env.MK005_BACKWARD_HOLD_MS ?? 10_000,
-);
-const chromePath = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const artifactDirectory = path.resolve('output/playwright');
-const fighterEvidenceDirectory = path.resolve('assets/fighters/prototype-vanguard/evidence');
-let remoteBrowser;
-let localBrowser;
-
-function sleep(milliseconds) {
-  return new Promise((resolve) => setTimeout(resolve, milliseconds));
-}
-
-async function installSafeCollector(page) {
-  await page.addInitScript(() => {
-    window.__mk005Evidence = { snapshots: [], inputSentAt: [], combatCommands: 0 };
-    window.__mk006aEvidence = { assetObservations: [] };
-    const fighterSemantics = [
+const collectFighterAsset = evidenceFeature === 'MK-006A' || evidenceFeature === 'MK-006B';
+const collectRosterFighter = evidenceFeature === 'MK-006B';
+const fighterAssetId = collectRosterFighter ? 'kestrel-vale' : 'prototype-vanguard';
+const fighterGlbFilename = `${fighterAssetId}.glb`;
+const fighterGlbResourceSuffix = `/assets/fighters/${fighterAssetId}/${fighterGlbFilename}`;
+const screenshotPrefix = collectRosterFighter ? 'mk006b' : 'mk006a';
+const fighterSemantics = collectRosterFighter
+  ? [
+      'idle',
+      'forward',
+      'backward',
+      'strafeLeft',
+      'strafeRight',
+      'turn',
+      'light',
+      'heavy',
+      'block',
+      'blockedHit',
+      'guardBreak',
+      'hitLeft',
+      'hitRight',
+      'knockout',
+      'reset',
+      'victory',
+      'defeat',
+    ]
+  : [
       'idle',
       'forward',
       'backward',
@@ -52,129 +63,185 @@ async function installSafeCollector(page) {
       'knockout',
       'reset',
     ];
-    window.setInterval(() => {
-      const statusText = document.querySelector(
-        '[data-testid="fighter-asset-status"]',
-      )?.textContent;
-      const loadsText = document.querySelector('[data-testid="fighter-asset-loads"]')?.textContent;
-      const metricsText = document.querySelector(
-        '[data-testid="fighter-asset-metrics"]',
-      )?.textContent;
-      const clipsText = document.querySelector('[data-testid="fighter-active-clips"]')?.textContent;
-      const graphicsText = document.querySelector('[data-testid="graphics-path"]')?.textContent;
-      if (statusText === undefined || loadsText === undefined || clipsText === undefined) return;
-      const status = /ASSET\s+(READY|FALLBACK)/u.exec(statusText)?.[1]?.toLowerCase();
-      const loads = /LOAD\s+(\d+)\s+·\s+FETCH\s+(\d+)\s+·\s+INST\s+(\d+)/u.exec(loadsText);
-      const metrics =
-        /READY\s+(\d+(?:\.\d+)?)\s+MS\s+·\s+GLB\s+(\d+)\s+B\s+·\s+XFER\s+(\d+)\s+B/u.exec(
-          metricsText ?? '',
-        );
-      const fps = /(\d+(?:\.\d+)?)\s+FPS/u.exec(graphicsText ?? '');
-      const graphicsPath = /·\s+(WEBGPU|WEBGL2)/u.exec(graphicsText ?? '')?.[1]?.toLowerCase();
-      window.__mk006aEvidence.assetObservations.push({
-        observedAt: performance.now(),
-        status,
-        loadCount: Number(loads?.[1] ?? 0),
-        fetchCount: Number(loads?.[2] ?? 0),
-        instanceCount: Number(loads?.[3] ?? 0),
-        readyMs: metrics === null ? undefined : Number(metrics[1]),
-        glbBytes: metrics === null ? undefined : Number(metrics[2]),
-        transferredBytes: metrics === null ? undefined : Number(metrics[3]),
-        clips: fighterSemantics.filter((semantic) => clipsText.includes(`:${semantic}`)),
-        fps: Number(fps?.[1] ?? 0),
-        graphicsPath,
-      });
-      if (window.__mk006aEvidence.assetObservations.length > 8_000) {
-        window.__mk006aEvidence.assetObservations.splice(
-          0,
-          window.__mk006aEvidence.assetObservations.length - 8_000,
-        );
-      }
-    }, 50);
-    const NativeWebSocket = window.WebSocket;
-    window.WebSocket = class EvidenceWebSocket extends NativeWebSocket {
-      constructor(...arguments_) {
-        super(...arguments_);
-        this.addEventListener('message', (event) => {
-          if (typeof event.data !== 'string') return;
-          try {
-            const message = JSON.parse(event.data);
-            const snapshot =
-              message.type === 'snapshot'
-                ? message.payload
-                : message.type === 'slice_started'
-                  ? message.payload.snapshot
-                  : undefined;
-            if (snapshot === undefined) return;
-            const avatarsByParticipant = Object.fromEntries(
-              snapshot.participants.map((participant) => [
-                participant.participantId,
-                participant.avatar,
-              ]),
-            );
-            const safeSnapshot = {
-              observedAt: performance.now(),
-              serverTick: snapshot.serverTick,
-              phase: snapshot.match.phase,
-              roundNumber: snapshot.match.roundNumber,
-              latestEventSequence: snapshot.match.latestEventSequence,
-              fightBannerVisible:
-                snapshot.match.phase === 'fighting' &&
-                snapshot.match.fightBannerEndsAtTick !== undefined &&
-                snapshot.serverTick < snapshot.match.fightBannerEndsAtTick,
-              participants: snapshot.participants.map((participant) => ({
-                avatar: participant.avatar,
-                position: participant.position,
-                velocity: participant.velocity,
-                facing: participant.facing,
-                health: participant.health,
-                guard: participant.guard,
-                action: participant.action.type,
-                roundWins: participant.roundWins,
-                connection: participant.connection,
-              })),
-              events: snapshot.match.recentEvents.map((combatEvent) => ({
-                eventId: combatEvent.eventId,
-                eventSequence: combatEvent.eventSequence,
-                serverTick: combatEvent.serverTick,
-                type: combatEvent.type,
-                actorAvatar: avatarsByParticipant[combatEvent.actorParticipantId],
-                targetAvatar: avatarsByParticipant[combatEvent.targetParticipantId],
-                attack: combatEvent.attack,
-                healthDelta: combatEvent.healthDelta,
-                guardDelta: combatEvent.guardDelta,
-              })),
-            };
-            window.__mk005Evidence.snapshots.push(safeSnapshot);
-            if (window.__mk005Evidence.snapshots.length > 3_000) {
-              window.__mk005Evidence.snapshots.splice(
-                0,
-                window.__mk005Evidence.snapshots.length - 3_000,
-              );
-            }
-          } catch {
-            // Evidence collection must never alter the application path.
-          }
-        });
-      }
+const backwardHoldMs = Number(
+  process.env.MK006B_BACKWARD_HOLD_MS ??
+    process.env.MK006A_BACKWARD_HOLD_MS ??
+    process.env.MK005_BACKWARD_HOLD_MS ??
+    10_000,
+);
+const chromePath = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const artifactDirectory = path.resolve('output/playwright');
+const fighterEvidenceDirectory = path.resolve(`assets/fighters/${fighterAssetId}/evidence`);
+let remoteBrowser;
+let localBrowser;
 
-      send(data) {
-        if (typeof data === 'string') {
-          try {
-            const message = JSON.parse(data);
-            if (message.type === 'input') {
-              window.__mk005Evidence.inputSentAt.push(performance.now());
-            } else if (message.type === 'combat_command') {
-              window.__mk005Evidence.combatCommands += 1;
-            }
-          } catch {
-            // Evidence collection must never alter the application path.
-          }
+function sleep(milliseconds) {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
+async function installSafeCollector(page) {
+  await page.addInitScript(
+    ({ expectedFighterSemantics }) => {
+      window.__mk005Evidence = { snapshots: [], inputSentAt: [], combatCommands: 0 };
+      window.__mk006aEvidence = { assetObservations: [] };
+      window.setInterval(() => {
+        const statusText = document.querySelector(
+          '[data-testid="fighter-asset-status"]',
+        )?.textContent;
+        const loadsText = document.querySelector(
+          '[data-testid="fighter-asset-loads"]',
+        )?.textContent;
+        const metricsText = document.querySelector(
+          '[data-testid="fighter-asset-metrics"]',
+        )?.textContent;
+        const clipsText = document.querySelector(
+          '[data-testid="fighter-active-clips"]',
+        )?.textContent;
+        const graphicsText = document.querySelector('[data-testid="graphics-path"]')?.textContent;
+        const presentationText = document.querySelector(
+          '[data-testid="fighter-presentation-metrics"]',
+        )?.textContent;
+        const hooksText = document.querySelector(
+          '[data-testid="fighter-presentation-hooks"]',
+        )?.textContent;
+        if (statusText === undefined || loadsText === undefined || clipsText === undefined) return;
+        const status = /ASSET\s+(READY|FALLBACK)/u.exec(statusText)?.[1]?.toLowerCase();
+        const loads = /LOAD\s+(\d+)\s+·\s+FETCH\s+(\d+)\s+·\s+INST\s+(\d+)/u.exec(loadsText);
+        const metrics =
+          /READY\s+(\d+(?:\.\d+)?)\s+MS\s+·\s+GLB\s+(\d+)\s+B\s+·\s+XFER\s+(\d+)\s+B/u.exec(
+            metricsText ?? '',
+          );
+        const fps = /(\d+(?:\.\d+)?)\s+FPS/u.exec(graphicsText ?? '');
+        const graphicsPath = /·\s+(WEBGPU|WEBGL2)/u.exec(graphicsText ?? '')?.[1]?.toLowerCase();
+        const presentation =
+          /CUE\s+(\d+)\s+·\s+DUP\s+(\d+)\s+·\s+SUP\s+(\d+)\s+·\s+HOLD\s+(\d+(?:\.\d+)?)\s+MS\s+·\s+SHAKE\s+(\d+(?:\.\d+)?)\s+M\s+·\s+OFF\s+(\d+(?:\.\d+)?)\s+M/u.exec(
+            presentationText ?? '',
+          );
+        const hooks = /AUDIO\s+(.+?)\s+·\s+MARKERS\s+(\d+)/u.exec(hooksText ?? '');
+        window.__mk006aEvidence.assetObservations.push({
+          observedAt: performance.now(),
+          status,
+          loadCount: Number(loads?.[1] ?? 0),
+          fetchCount: Number(loads?.[2] ?? 0),
+          instanceCount: Number(loads?.[3] ?? 0),
+          readyMs: metrics === null ? undefined : Number(metrics[1]),
+          glbBytes: metrics === null ? undefined : Number(metrics[2]),
+          transferredBytes: metrics === null ? undefined : Number(metrics[3]),
+          clips: expectedFighterSemantics.filter((semantic) => clipsText.includes(`:${semantic}`)),
+          fps: Number(fps?.[1] ?? 0),
+          graphicsPath,
+          presentation:
+            presentation === null
+              ? undefined
+              : {
+                  emittedCues: Number(presentation[1]),
+                  duplicateCues: Number(presentation[2]),
+                  suppressedRepeatedSnapshots: Number(presentation[3]),
+                  maxHitStopMs: Number(presentation[4]),
+                  maxCameraShakeMeters: Number(presentation[5]),
+                  cameraShakeOffMaxMeters: Number(presentation[6]),
+                  audioHooksSeen:
+                    hooks === null || hooks[1] === 'none' ? [] : hooks[1].split(',').sort(),
+                  markerCount: Number(hooks?.[2] ?? 0),
+                  cameraShakeEnabled:
+                    document
+                      .querySelector('[data-testid="camera-shake-toggle"]')
+                      ?.getAttribute('aria-pressed') === 'true',
+                },
+        });
+        if (window.__mk006aEvidence.assetObservations.length > 8_000) {
+          window.__mk006aEvidence.assetObservations.splice(
+            0,
+            window.__mk006aEvidence.assetObservations.length - 8_000,
+          );
         }
-        super.send(data);
-      }
-    };
-  });
+      }, 50);
+      const NativeWebSocket = window.WebSocket;
+      window.WebSocket = class EvidenceWebSocket extends NativeWebSocket {
+        constructor(...arguments_) {
+          super(...arguments_);
+          this.addEventListener('message', (event) => {
+            if (typeof event.data !== 'string') return;
+            try {
+              const message = JSON.parse(event.data);
+              const snapshot =
+                message.type === 'snapshot'
+                  ? message.payload
+                  : message.type === 'slice_started'
+                    ? message.payload.snapshot
+                    : undefined;
+              if (snapshot === undefined) return;
+              const avatarsByParticipant = Object.fromEntries(
+                snapshot.participants.map((participant) => [
+                  participant.participantId,
+                  participant.avatar,
+                ]),
+              );
+              const safeSnapshot = {
+                observedAt: performance.now(),
+                serverTick: snapshot.serverTick,
+                phase: snapshot.match.phase,
+                roundNumber: snapshot.match.roundNumber,
+                latestEventSequence: snapshot.match.latestEventSequence,
+                fightBannerVisible:
+                  snapshot.match.phase === 'fighting' &&
+                  snapshot.match.fightBannerEndsAtTick !== undefined &&
+                  snapshot.serverTick < snapshot.match.fightBannerEndsAtTick,
+                participants: snapshot.participants.map((participant) => ({
+                  avatar: participant.avatar,
+                  position: participant.position,
+                  velocity: participant.velocity,
+                  facing: participant.facing,
+                  health: participant.health,
+                  guard: participant.guard,
+                  action: participant.action.type,
+                  roundWins: participant.roundWins,
+                  connection: participant.connection,
+                })),
+                events: snapshot.match.recentEvents.map((combatEvent) => ({
+                  eventId: combatEvent.eventId,
+                  eventSequence: combatEvent.eventSequence,
+                  serverTick: combatEvent.serverTick,
+                  type: combatEvent.type,
+                  actorAvatar: avatarsByParticipant[combatEvent.actorParticipantId],
+                  targetAvatar: avatarsByParticipant[combatEvent.targetParticipantId],
+                  attack: combatEvent.attack,
+                  healthDelta: combatEvent.healthDelta,
+                  guardDelta: combatEvent.guardDelta,
+                })),
+              };
+              window.__mk005Evidence.snapshots.push(safeSnapshot);
+              if (window.__mk005Evidence.snapshots.length > 3_000) {
+                window.__mk005Evidence.snapshots.splice(
+                  0,
+                  window.__mk005Evidence.snapshots.length - 3_000,
+                );
+              }
+            } catch {
+              // Evidence collection must never alter the application path.
+            }
+          });
+        }
+
+        send(data) {
+          if (typeof data === 'string') {
+            try {
+              const message = JSON.parse(data);
+              if (message.type === 'input') {
+                window.__mk005Evidence.inputSentAt.push(performance.now());
+              } else if (message.type === 'combat_command') {
+                window.__mk005Evidence.combatCommands += 1;
+              }
+            } catch {
+              // Evidence collection must never alter the application path.
+            }
+          }
+          super.send(data);
+        }
+      };
+    },
+    { expectedFighterSemantics: fighterSemantics },
+  );
 }
 
 async function enterLobby(page, name) {
@@ -238,14 +305,12 @@ async function outboundSummary(page) {
 }
 
 async function fighterAssetSummary(page) {
-  return page.evaluate(() => {
+  return page.evaluate((expectedGlbResourceSuffix) => {
     const observations = window.__mk006aEvidence.assetObservations;
     const latest = observations.at(-1) ?? {};
     const glbResources = performance.getEntriesByType('resource').filter((entry) => {
       try {
-        return new URL(entry.name).pathname.endsWith(
-          '/assets/fighters/prototype-vanguard/prototype-vanguard.glb',
-        );
+        return new URL(entry.name).pathname.endsWith(expectedGlbResourceSuffix);
       } catch {
         return false;
       }
@@ -285,8 +350,48 @@ async function fighterAssetSummary(page) {
       graphicsPath: observations.findLast((observation) => observation.graphicsPath)?.graphicsPath,
       observations: observations.length,
       resourceEntries: glbResources.length,
+      presentation: observations.reduce(
+        (summary, observation) => {
+          const current = observation.presentation;
+          if (current === undefined) return summary;
+          return {
+            emittedCues: Math.max(summary.emittedCues, current.emittedCues),
+            duplicateCues: Math.max(summary.duplicateCues, current.duplicateCues),
+            suppressedRepeatedSnapshots: Math.max(
+              summary.suppressedRepeatedSnapshots,
+              current.suppressedRepeatedSnapshots,
+            ),
+            maxHitStopMs: Math.max(summary.maxHitStopMs, current.maxHitStopMs),
+            maxCameraShakeMeters: Math.max(
+              summary.maxCameraShakeMeters,
+              current.maxCameraShakeMeters,
+            ),
+            cameraShakeOffMaxMeters: Math.max(
+              summary.cameraShakeOffMaxMeters,
+              current.cameraShakeOffMaxMeters,
+            ),
+            audioHooksSeen: [
+              ...new Set([...summary.audioHooksSeen, ...current.audioHooksSeen]),
+            ].sort(),
+            markerCount: Math.max(summary.markerCount, current.markerCount),
+            cameraShakeOffObserved:
+              summary.cameraShakeOffObserved || current.cameraShakeEnabled === false,
+          };
+        },
+        {
+          emittedCues: 0,
+          duplicateCues: 0,
+          suppressedRepeatedSnapshots: 0,
+          maxHitStopMs: 0,
+          maxCameraShakeMeters: 0,
+          cameraShakeOffMaxMeters: 0,
+          audioHooksSeen: [],
+          markerCount: 0,
+          cameraShakeOffObserved: false,
+        },
+      ),
     };
-  });
+  }, fighterGlbResourceSuffix);
 }
 
 async function waitForFighterAsset(page, instanceCount, timeoutMs = 20_000) {
@@ -327,6 +432,18 @@ async function holdKeys(page, keys, milliseconds) {
   for (const key of keys) await page.keyboard.down(key);
   await page.waitForTimeout(milliseconds);
   for (const key of [...keys].reverse()) await page.keyboard.up(key);
+}
+
+async function setCameraShake(page, enabled) {
+  const toggle = page.getByTestId('camera-shake-toggle');
+  const expected = String(enabled);
+  if ((await toggle.getAttribute('aria-pressed')) !== expected) await toggle.click();
+  const deadline = Date.now() + 1_000;
+  while (Date.now() < deadline) {
+    if ((await toggle.getAttribute('aria-pressed')) === expected) return;
+    await page.waitForTimeout(25);
+  }
+  throw new Error(`Camera-shake preference did not become ${expected}`);
 }
 
 async function sampledHold(page, observerPage, name, key, milliseconds) {
@@ -473,7 +590,7 @@ async function runFallbackSmoke(browser) {
   page.on('console', (message) => {
     if (message.type() === 'error') expectedConsoleErrors.push(message.text());
   });
-  await page.route('**/prototype-vanguard.glb', (route) => route.abort('failed'));
+  await page.route(`**/${fighterGlbFilename}`, (route) => route.abort('failed'));
   await installSafeCollector(page);
   await page.goto(localUrl, { waitUntil: 'networkidle' });
   await enterLobby(page, 'Fallback-Smoke');
@@ -571,7 +688,7 @@ async function runFallbackSmoke(browser) {
   const macBackward = analyzeBackward(macBackwardSamples);
   await macPage.screenshot({
     path: evidenceScreenshot(
-      collectFighterAsset ? 'mk006a-mac-waiting.png' : 'mk005-mac-waiting.png',
+      collectFighterAsset ? `${screenshotPrefix}-mac-waiting.png` : 'mk005-mac-waiting.png',
     ),
   });
 
@@ -618,6 +735,11 @@ async function runFallbackSmoke(browser) {
   }
   await positionForCombat(macPage, windowsPage);
 
+  if (collectRosterFighter) {
+    await Promise.all([setCameraShake(macPage, false), setCameraShake(windowsPage, false)]);
+    await macPage.waitForTimeout(300);
+  }
+
   const beforeBlock = await fighterState(macPage, 'Windows-Laptop');
   await windowsPage.keyboard.down('Shift');
   await waitForFighter(windowsPage, 'Windows-Laptop', (state) => state.action === 'blocking');
@@ -629,13 +751,47 @@ async function runFallbackSmoke(browser) {
   );
   if (collectFighterAsset) {
     await Promise.all([
-      macPage.screenshot({ path: evidenceScreenshot('mk006a-mac-blocked-hit.png') }),
-      windowsPage.screenshot({ path: evidenceScreenshot('mk006a-windows-blocked-hit.png') }),
+      macPage.screenshot({
+        path: evidenceScreenshot(`${screenshotPrefix}-mac-blocked-hit.png`),
+      }),
+      windowsPage.screenshot({
+        path: evidenceScreenshot(`${screenshotPrefix}-windows-blocked-hit.png`),
+      }),
     ]);
+  }
+  if (collectRosterFighter) {
+    let guardBreakObserved = false;
+    for (let attack = 0; attack < 4; attack += 1) {
+      const beforeHeavy = await fighterState(windowsPage, 'Windows-Laptop');
+      await macPage.locator('canvas.game-canvas').click({ button: 'right' });
+      const afterHeavy = await waitForFighter(
+        windowsPage,
+        'Windows-Laptop',
+        (state) => state.guard < beforeHeavy.guard,
+        2_000,
+      );
+      if (afterHeavy.guard === 0) {
+        await waitForFighter(
+          windowsPage,
+          'Windows-Laptop',
+          (state) => state.action === 'guard break',
+          1_000,
+        );
+        guardBreakObserved = true;
+        break;
+      }
+      await macPage.waitForTimeout(950);
+    }
+    if (!guardBreakObserved)
+      throw new Error('Guard break was not observed after blocked heavy attacks');
   }
   await windowsPage.keyboard.up('Shift');
   await waitForFighter(windowsPage, 'Windows-Laptop', (state) => state.action === 'idle');
   await macPage.waitForTimeout(500);
+  if (collectRosterFighter) {
+    await Promise.all([setCameraShake(macPage, true), setCameraShake(windowsPage, true)]);
+    await macPage.waitForTimeout(300);
+  }
 
   const firstRoundHeavyAttacks = await heavyUntilRoundEnds(macPage);
   await waitForPhase(macPage, 'countdown');
@@ -654,22 +810,22 @@ async function runFallbackSmoke(browser) {
   await Promise.all([
     macPage.screenshot({
       path: evidenceScreenshot(
-        collectFighterAsset ? 'mk006a-mac-result.png' : 'mk005-mac-result.png',
+        collectFighterAsset ? `${screenshotPrefix}-mac-result.png` : 'mk005-mac-result.png',
       ),
     }),
     windowsPage.screenshot({
       path: evidenceScreenshot(
-        collectFighterAsset ? 'mk006a-windows-result.png' : 'mk005-windows-result.png',
+        collectFighterAsset ? `${screenshotPrefix}-windows-result.png` : 'mk005-windows-result.png',
       ),
     }),
     ...(collectFighterAsset
       ? [
           macPage
             .locator('canvas.game-canvas')
-            .screenshot({ path: evidenceScreenshot('mk006a-mac-ko-canvas.png') }),
+            .screenshot({ path: evidenceScreenshot(`${screenshotPrefix}-mac-ko-canvas.png`) }),
           windowsPage
             .locator('canvas.game-canvas')
-            .screenshot({ path: evidenceScreenshot('mk006a-windows-ko-canvas.png') }),
+            .screenshot({ path: evidenceScreenshot(`${screenshotPrefix}-windows-ko-canvas.png`) }),
         ]
       : []),
   ]);
@@ -717,21 +873,7 @@ async function runFallbackSmoke(browser) {
   await macPage.waitForTimeout(250);
   const roomCountAfterLeave = await macPage.locator('.room-card').count();
   const fallbackSmoke = collectFighterAsset ? await runFallbackSmoke(localBrowser) : undefined;
-  const requiredFighterStates = [
-    'idle',
-    'forward',
-    'backward',
-    'strafeLeft',
-    'strafeRight',
-    'turn',
-    'light',
-    'heavy',
-    'block',
-    'blockedHit',
-    'hit',
-    'knockout',
-    'reset',
-  ];
+  const requiredFighterStates = fighterSemantics;
   const combinedFighterStates = [
     ...new Set([
       ...(macFighterAsset?.activeClipsSeen ?? []),

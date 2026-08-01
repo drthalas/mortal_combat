@@ -21,6 +21,18 @@ interface MatchViewProps {
   readonly revision: number;
 }
 
+const CAMERA_SHAKE_PREFERENCE_KEY = 'mk-camera-shake';
+
+function readCameraShakePreference(): boolean {
+  const queryPreference = new URLSearchParams(window.location.search).get('cameraShake');
+  if (queryPreference !== null) return queryPreference !== '0';
+  try {
+    return window.localStorage.getItem(CAMERA_SHAKE_PREFERENCE_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
 function MatchView({ client, replica, connectionStatus, latency, revision }: MatchViewProps) {
   void revision;
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -31,6 +43,8 @@ function MatchView({ client, replica, connectionStatus, latency, revision }: Mat
   const [graphicsError, setGraphicsError] = useState('');
   const [fps, setFps] = useState(0);
   const [fighterAsset, setFighterAsset] = useState<FighterAssetTelemetry>();
+  const [cameraShakeEnabled, setCameraShakeEnabled] = useState(readCameraShakePreference);
+  const initialCameraShakeEnabled = useRef(cameraShakeEnabled);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -44,6 +58,7 @@ function MatchView({ client, replica, connectionStatus, latency, revision }: Mat
           () => replica.renderParticipants(Date.now()),
           replica.config.arenaHalfWidth,
           replica.config.arenaHalfDepth,
+          initialCameraShakeEnabled.current,
         ),
       )
       .then((scene) => {
@@ -193,10 +208,20 @@ function MatchView({ client, replica, connectionStatus, latency, revision }: Mat
   const winner = participants.find(
     (participant) => participant.participantId === match.winnerParticipantId,
   );
+  const toggleCameraShake = (): void => {
+    const enabled = !cameraShakeEnabled;
+    setCameraShakeEnabled(enabled);
+    sceneRef.current?.setCameraShakeEnabled(enabled);
+    try {
+      window.localStorage.setItem(CAMERA_SHAKE_PREFERENCE_KEY, enabled ? 'on' : 'off');
+    } catch {
+      // The in-memory preference remains effective when storage is unavailable.
+    }
+  };
 
   return (
     <main className="match-shell fighting-shell">
-      <canvas ref={canvasRef} className="game-canvas" aria-label="Примитивная 3D-арена" />
+      <canvas ref={canvasRef} className="game-canvas" aria-label="Сетевая 3D-арена" />
       <section className="duel-hud" aria-live="polite">
         {orderedParticipants.map((participant, index) => (
           <article
@@ -271,7 +296,7 @@ function MatchView({ client, replica, connectionStatus, latency, revision }: Mat
         ))}
         <span data-testid="fighter-asset-status">
           ASSET {fighterAsset?.status.toUpperCase() ?? 'LOADING'} ·{' '}
-          {fighterAsset?.assetId ?? 'prototype-vanguard'}@{fighterAsset?.assetVersion ?? 'pending'}
+          {fighterAsset?.assetId ?? 'kestrel-vale'}@{fighterAsset?.assetVersion ?? 'pending'}
         </span>
         <span data-testid="fighter-asset-loads">
           LOAD {fighterAsset?.loadCount ?? 0} · FETCH {fighterAsset?.fetchCount ?? 0} · INST{' '}
@@ -290,6 +315,18 @@ function MatchView({ client, replica, connectionStatus, latency, revision }: Mat
                 .map(([participantId, clip]) => `${participantId.slice(0, 4)}:${clip}`)
                 .join(',') || 'none'}
         </span>
+        <span data-testid="fighter-presentation-metrics">
+          CUE {fighterAsset?.presentation?.emittedCues ?? 0} · DUP{' '}
+          {fighterAsset?.presentation?.duplicateCues ?? 0} · SUP{' '}
+          {fighterAsset?.presentation?.suppressedRepeatedSnapshots ?? 0} · HOLD{' '}
+          {fighterAsset?.presentation?.maxHitStopMs ?? 0} MS · SHAKE{' '}
+          {(fighterAsset?.presentation?.maxCameraShakeMeters ?? 0).toFixed(3)} M · OFF{' '}
+          {(fighterAsset?.presentation?.cameraShakeOffMaxMeters ?? 0).toFixed(3)} M
+        </span>
+        <span data-testid="fighter-presentation-hooks">
+          AUDIO {fighterAsset?.presentation?.audioHooksSeen.join(',') || 'none'} · MARKERS{' '}
+          {fighterAsset?.presentation?.markerCount ?? 0} · {fighterAsset?.renderer ?? 'RENDERER'}
+        </span>
         {fighterAsset?.error !== undefined && (
           <span data-testid="fighter-asset-error">{fighterAsset.error}</span>
         )}
@@ -300,6 +337,15 @@ function MatchView({ client, replica, connectionStatus, latency, revision }: Mat
           {roundSeconds}s
         </p>
         <div>
+          <button
+            type="button"
+            className="secondary camera-shake-toggle"
+            data-testid="camera-shake-toggle"
+            aria-pressed={cameraShakeEnabled}
+            onClick={toggleCameraShake}
+          >
+            Camera shake: {cameraShakeEnabled ? 'ON' : 'OFF'}
+          </button>
           <button type="button" className="secondary" onClick={() => client.forceReconnect()}>
             Проверить переподключение
           </button>
@@ -450,9 +496,9 @@ export function App() {
   return (
     <main className="app-shell fighting-shell">
       <header className="brand-block">
-        <span className="eyebrow">MK-005 · PLAYABLE COMBAT</span>
+        <span className="eyebrow">MK-006B · ROSTER FIGHTER</span>
         <h1>Mortal Combat</h1>
-        <p>Primitive Arena // Authoritative Duel Protocol</p>
+        <p>Kestrel Vale // Authoritative Duel Protocol</p>
       </header>
 
       {screen === 'entry' && (

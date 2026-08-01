@@ -707,6 +707,21 @@ No finisher, animation, voice line, camera composition, effect, or dismemberment
 - Voice, music, effects, animation, and finisher assets must be original or separately cleared; extracted official assets are not a requirement.
 - Asset count, compression, streaming, and authoring pipeline remain Technical Architecture/content-production decisions.
 
+#### 17.4.1 MK-006B roster-quality proof
+
+MK-006B implements one original project-owned roster-quality proof, **Kestrel Vale**, without
+mapping it to or replacing an Accepted named first-version roster slot. Its open face, braided crest,
+raised asymmetric collar, split mantle, articulated glove silhouette, and wedge boots establish an
+original content baseline rather than a protected likeness.
+
+The exact same GLB drives both mirror participants. Amber/cyan variants differ by cloth/metal value
+and by solid-chevron/double-bars markers, so color is not the only identity cue. Seventeen
+presentation semantics cover idle, locomotion/turn, light/heavy/block, blocked and directional hits,
+Guard break, KO/reset, victory and defeat. Small neutral hit/block cues, animation-only hit stop,
+bounded disableable camera shake, and future-audio IDs improve readability but never decide hit,
+damage, Guard, round, or result. No special move, final arena, production audio, or additional roster
+fighter is implied by this proof.
+
 ## 18. Performance and Responsiveness Budgets
 
 ALE-337 accepts the 60 FPS target, temporary 30 FPS floor, and playtest envelope through 100 ms RTT / 2% packet loss as initial technical/playtest baselines. Other values and the exact supported device/browser matrix remain **Proposed for technical feasibility and playtest** (`OQ-005`).
@@ -959,6 +974,14 @@ If mandatory two-client proof cannot use either physical Windows laptop or VM fa
 ### 24.1 MK-005 readiness boundary
 
 MK-005 proves a narrower playable combat vertical slice: guest room discovery, waiting arena, keyboard/pointer controls, basic light/heavy/block, Health/Guard, full best-of-three lifecycle, rematch, return and reconnect on two physical clients. It does not claim the complete technical MVP ready because fighter selection/ready, four final fighters, final arena, Energy/special/defense systems, gamepad, public Railway deployment and the remaining geometry/content evidence are later phases.
+
+### 24.2 MK-006B content-readiness boundary
+
+MK-006B proves one original roster-quality model/material/rig/animation/presentation path on physical
+Mac/WebGPU and Windows/WebGL2 while keeping MK-005 authority unchanged. It does not claim the four
+Accepted named fighters are authored, selected, licensed, balanced, or production-ready. Fighter
+selection, remaining roster identities and kits, production arena, special/Energy systems, full
+VFX/audio, gamepad, storage scaling, and Railway deployment remain later phases.
 
 ## 25. Open Questions Summary
 
