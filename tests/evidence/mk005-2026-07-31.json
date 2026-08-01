@@ -1,0 +1,105 @@
+{
+  "feature": "MK-005",
+  "build": "working-tree-mk005",
+  "protocolVersion": 2,
+  "configIdentity": "mk005-v1",
+  "environment": [
+    {
+      "device": "Mac Mini",
+      "operatingSystem": "macOS host",
+      "browser": "Google Chrome 150",
+      "graphicsPath": "webgpu",
+      "address": "127.0.0.1:5173"
+    },
+    {
+      "device": "Physical Windows laptop",
+      "operatingSystem": "Windows 10 Enterprise LTSC",
+      "browser": "Microsoft Edge 150 headless via CDP",
+      "graphicsPath": "webgl2",
+      "address": "192.168.1.72:5173"
+    }
+  ],
+  "scenario": [
+    "Mac created a public room, entered the arena immediately, moved while waiting, and kept the room joinable",
+    "Forward, backward, left strafe, right strafe, forward-diagonal turn, reversal, and release produced non-zero stable displacement",
+    "Mac and Windows each held backward input for 10000 ms with zero direction reversals and zero tail jitter",
+    "Windows found and joined the waiting room; both clients observed countdown, FIGHT, fighting, round-result, and match-result phases",
+    "Windows blocked a Mac light attack; both clients observed Health -2 and Guard -10 exactly once",
+    "Mac completed two authoritative rounds with 12 heavy hits, two knockouts, and one match result",
+    "Both clients observed the same 35 unique ordered combat events with zero payload conflicts or cross-client mismatches",
+    "Mutual rematch reset Health, Guard, positions, and score; Windows then resumed the same active match state after reconnect",
+    "Mac returned to lobby, the room closed for both clients, and the public room list was empty",
+    "The seeded application-frame harness separately passed backward movement, block, hit, one knockout round, and event consistency at configured 100 ms RTT / 2% loss"
+  ],
+  "metrics": {
+    "macFps": 60,
+    "windowsFps": 60,
+    "frameTimeMs": 16.67,
+    "macRttMs": 0,
+    "windowsRttMs": 1,
+    "serverTickHz": 59.982197064798115,
+    "snapshotHz": 19.994065688266037,
+    "inboundBytes": 692404,
+    "outboundBytes": 6547074,
+    "macCorrectionP95M": 0,
+    "windowsCorrectionP95M": 0,
+    "rejectedMessages": 0,
+    "maxTickDurationMs": 3.778374999994412,
+    "startupMs": 25079,
+    "observationMs": 45805,
+    "uniqueCombatEvents": 35,
+    "eventOrderViolations": 0,
+    "crossClientEventMismatches": 0,
+    "backwardTravelM": 6,
+    "backwardTailJitterM": 0
+  },
+  "controls": {
+    "backwardHoldMs": 10000,
+    "dominantAxis": "x",
+    "travelDistanceM": 6,
+    "directionReversals": 0,
+    "tailJitterRangeM": 0,
+    "remoteMaxDeltaM": 0.6900000000000004,
+    "reconciliationEnabled": true,
+    "result": "pass"
+  },
+  "combat": {
+    "blockedHealthDamage": 2,
+    "blockedGuardDamage": 10,
+    "roundsWon": 2,
+    "uniqueEvents": 35,
+    "matchEndedEvents": 1,
+    "eventOrderViolations": 0,
+    "crossClientEventMismatches": 0,
+    "result": "pass"
+  },
+  "phases": {
+    "seen": ["waiting", "countdown", "fighting", "round_result", "match_result"],
+    "fightBannerSeen": true,
+    "mutualRematchStarted": true
+  },
+  "reconnect": {
+    "resumed": true,
+    "eventSequenceBefore": 35,
+    "eventSequenceAfter": 35,
+    "duplicateEffectObserved": false
+  },
+  "impairment": {
+    "seed": 339,
+    "oneWayDelayMs": 50,
+    "configuredLossRate": 0.02,
+    "observedRttMs": 104.74,
+    "clientToServerEligibleFrames": 105,
+    "clientToServerDroppedFrames": 2,
+    "serverToClientEligibleFrames": 108,
+    "serverToClientDroppedFrames": 2,
+    "result": "pass"
+  },
+  "result": "pass",
+  "deviations": [
+    "The physical Windows laptop used its installed Edge in an isolated headless CDP profile because the existing SSH access path did not expose an interactive desktop browser session; it remained an independent physical Windows OS/browser/LAN client.",
+    "The Windows Edge process was started through Windows WMI so the test-only process survived the SSH job; no existing browser profile or credential store was used.",
+    "Controlled loss is a seeded application-frame abstraction above reliable ordered TCP; it does not claim raw operating-system packet loss, reordering, congestion, or jitter."
+  ],
+  "recordedAt": "2026-08-01T07:12:28Z"
+}

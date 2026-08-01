@@ -1,34 +1,113 @@
+const fs = require('node:fs');
+const path = require('node:path');
+
 const { chromium } = require('playwright');
 
-const remoteCdp = process.env.MK004_WINDOWS_CDP ?? 'http://127.0.0.1:9223';
-const localUrl = process.env.MK004_LOCAL_URL ?? 'http://127.0.0.1:5173';
-const lanUrl = process.env.MK004_LAN_URL ?? 'http://192.168.1.72:5173';
-const observationMs = Number(process.env.MK004_OBSERVATION_MS ?? 120_000);
+const remoteCdp =
+  process.env.MK005_WINDOWS_CDP ?? process.env.MK004_WINDOWS_CDP ?? 'http://127.0.0.1:9223';
+const localUrl =
+  process.env.MK005_LOCAL_URL ?? process.env.MK004_LOCAL_URL ?? 'http://127.0.0.1:5173';
+const lanUrl = process.env.MK005_LAN_URL ?? process.env.MK004_LAN_URL ?? 'http://192.168.1.72:5173';
+const backwardHoldMs = Number(process.env.MK005_BACKWARD_HOLD_MS ?? 10_000);
 const chromePath = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const artifactDirectory = path.resolve('output/playwright');
 let remoteBrowser;
 let localBrowser;
 
-function positions(page) {
-  return page.locator('.participant').evaluateAll((elements) =>
-    Object.fromEntries(
-      elements.map((element) => {
-        const text = element.textContent ?? '';
-        const name = element.querySelector('strong')?.textContent ?? 'unknown';
-        const match = /x\s+(-?\d+(?:\.\d+)?)\s+·\s+z\s+(-?\d+(?:\.\d+)?)/u.exec(text);
-        return [name, { x: Number(match?.[1]), z: Number(match?.[2]), text }];
-      }),
-    ),
-  );
+function sleep(milliseconds) {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
-function changed(before, after, name) {
-  const a = before[name];
-  const b = after[name];
-  return a !== undefined && b !== undefined && Math.hypot(a.x - b.x, a.z - b.z) >= 0.05;
+async function installSafeCollector(page) {
+  await page.addInitScript(() => {
+    window.__mk005Evidence = { snapshots: [], inputSentAt: [], combatCommands: 0 };
+    const NativeWebSocket = window.WebSocket;
+    window.WebSocket = class EvidenceWebSocket extends NativeWebSocket {
+      constructor(...arguments_) {
+        super(...arguments_);
+        this.addEventListener('message', (event) => {
+          if (typeof event.data !== 'string') return;
+          try {
+            const message = JSON.parse(event.data);
+            const snapshot =
+              message.type === 'snapshot'
+                ? message.payload
+                : message.type === 'slice_started'
+                  ? message.payload.snapshot
+                  : undefined;
+            if (snapshot === undefined) return;
+            const avatarsByParticipant = Object.fromEntries(
+              snapshot.participants.map((participant) => [
+                participant.participantId,
+                participant.avatar,
+              ]),
+            );
+            const safeSnapshot = {
+              observedAt: performance.now(),
+              serverTick: snapshot.serverTick,
+              phase: snapshot.match.phase,
+              roundNumber: snapshot.match.roundNumber,
+              latestEventSequence: snapshot.match.latestEventSequence,
+              fightBannerVisible:
+                snapshot.match.phase === 'fighting' &&
+                snapshot.match.fightBannerEndsAtTick !== undefined &&
+                snapshot.serverTick < snapshot.match.fightBannerEndsAtTick,
+              participants: snapshot.participants.map((participant) => ({
+                avatar: participant.avatar,
+                position: participant.position,
+                velocity: participant.velocity,
+                facing: participant.facing,
+                health: participant.health,
+                guard: participant.guard,
+                action: participant.action.type,
+                roundWins: participant.roundWins,
+                connection: participant.connection,
+              })),
+              events: snapshot.match.recentEvents.map((combatEvent) => ({
+                eventId: combatEvent.eventId,
+                eventSequence: combatEvent.eventSequence,
+                serverTick: combatEvent.serverTick,
+                type: combatEvent.type,
+                actorAvatar: avatarsByParticipant[combatEvent.actorParticipantId],
+                targetAvatar: avatarsByParticipant[combatEvent.targetParticipantId],
+                attack: combatEvent.attack,
+                healthDelta: combatEvent.healthDelta,
+                guardDelta: combatEvent.guardDelta,
+              })),
+            };
+            window.__mk005Evidence.snapshots.push(safeSnapshot);
+            if (window.__mk005Evidence.snapshots.length > 3_000) {
+              window.__mk005Evidence.snapshots.splice(
+                0,
+                window.__mk005Evidence.snapshots.length - 3_000,
+              );
+            }
+          } catch {
+            // Evidence collection must never alter the application path.
+          }
+        });
+      }
+
+      send(data) {
+        if (typeof data === 'string') {
+          try {
+            const message = JSON.parse(data);
+            if (message.type === 'input') {
+              window.__mk005Evidence.inputSentAt.push(performance.now());
+            } else if (message.type === 'combat_command') {
+              window.__mk005Evidence.combatCommands += 1;
+            }
+          } catch {
+            // Evidence collection must never alter the application path.
+          }
+        }
+        super.send(data);
+      }
+    };
+  });
 }
 
 async function enterLobby(page, name) {
-  await page.goto(page.url(), { waitUntil: 'networkidle' });
   await page.evaluate(() => sessionStorage.clear());
   await page.reload({ waitUntil: 'networkidle' });
   await page.getByLabel('Временное имя').fill(name);
@@ -36,22 +115,235 @@ async function enterLobby(page, name) {
   await page.getByRole('heading', { name: 'Открытые комнаты' }).waitFor();
 }
 
-async function hold(page, key, milliseconds) {
-  await page.keyboard.down(key);
+function fighterCard(page, name) {
+  return page.locator('.hud-fighter').filter({ hasText: name });
+}
+
+async function fighterState(page, name) {
+  return fighterCard(page, name).evaluate((element) => {
+    const avatar = element.classList.contains('hud-amber') ? 'amber' : 'cyan';
+    const telemetry = [...document.querySelectorAll('.match-telemetry span')]
+      .map((entry) => entry.textContent?.trim() ?? '')
+      .find((text) => text.startsWith(`${avatar.toUpperCase()} `));
+    const position = /(-?\d+(?:\.\d+)?)\s*\/\s*(-?\d+(?:\.\d+)?)/u.exec(telemetry ?? '');
+    const healthLabel = element.querySelector('.health-track')?.getAttribute('aria-label') ?? '';
+    const guardLabel = element.querySelector('.guard-track')?.getAttribute('aria-label') ?? '';
+    return {
+      avatar,
+      x: Number(position?.[1] ?? Number.NaN),
+      z: Number(position?.[2] ?? Number.NaN),
+      health: Number(/Health\s+(\d+(?:\.\d+)?)/u.exec(healthLabel)?.[1] ?? Number.NaN),
+      guard: Number(/Guard\s+(\d+(?:\.\d+)?)/u.exec(guardLabel)?.[1] ?? Number.NaN),
+      action: (element.querySelector('small')?.textContent ?? '').split('·').at(-1)?.trim(),
+      roundWins: element.querySelectorAll('.round-won').length,
+    };
+  });
+}
+
+async function latestSnapshot(page) {
+  return page.evaluate(() => window.__mk005Evidence.snapshots.at(-1));
+}
+
+async function collectedSnapshots(page) {
+  return page.evaluate(() => window.__mk005Evidence.snapshots);
+}
+
+async function outboundSummary(page) {
+  return page.evaluate(() => {
+    const sentAt = window.__mk005Evidence.inputSentAt;
+    let windowStart = 0;
+    let maxInputsPerSecond = 0;
+    for (let index = 0; index < sentAt.length; index += 1) {
+      while (sentAt[windowStart] < sentAt[index] - 1_000) windowStart += 1;
+      maxInputsPerSecond = Math.max(maxInputsPerSecond, index - windowStart + 1);
+    }
+    const durationMs = Math.max(0, (sentAt.at(-1) ?? 0) - (sentAt[0] ?? 0));
+    return {
+      inputFrames: sentAt.length,
+      meanInputRate: durationMs === 0 ? 0 : sentAt.length / (durationMs / 1_000),
+      maxInputsPerSecond,
+      combatCommands: window.__mk005Evidence.combatCommands,
+    };
+  });
+}
+
+async function waitForPhase(page, phase, timeoutMs = 10_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if ((await latestSnapshot(page))?.phase === phase) return;
+    await sleep(50);
+  }
+  throw new Error(`Timed out waiting for phase ${phase}`);
+}
+
+async function waitForFighter(page, name, predicate, timeoutMs = 5_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const state = await fighterState(page, name);
+    if (predicate(state)) return state;
+    await sleep(50);
+  }
+  throw new Error(`Timed out waiting for fighter state: ${name}`);
+}
+
+async function holdKeys(page, keys, milliseconds) {
+  for (const key of keys) await page.keyboard.down(key);
   await page.waitForTimeout(milliseconds);
+  for (const key of [...keys].reverse()) await page.keyboard.up(key);
+}
+
+async function sampledHold(page, observerPage, name, key, milliseconds) {
+  const local = [await fighterState(page, name)];
+  const remote = observerPage === undefined ? [] : [await fighterState(observerPage, name)];
+  await page.keyboard.down(key);
+  const startedAt = Date.now();
+  while (Date.now() - startedAt < milliseconds) {
+    await page.waitForTimeout(Math.min(250, milliseconds - (Date.now() - startedAt)));
+    local.push(await fighterState(page, name));
+    if (observerPage !== undefined) remote.push(await fighterState(observerPage, name));
+  }
   await page.keyboard.up(key);
+  await page.waitForTimeout(350);
+  local.push(await fighterState(page, name));
+  if (observerPage !== undefined) remote.push(await fighterState(observerPage, name));
+  return { local, remote };
+}
+
+function analyzeBackward(samples) {
+  const xTravel = Math.abs(samples.local.at(-1).x - samples.local[0].x);
+  const zTravel = Math.abs(samples.local.at(-1).z - samples.local[0].z);
+  const dominantAxis = xTravel >= zTravel ? 'x' : 'z';
+  const values = samples.local.map((sample) => sample[dominantAxis]);
+  const expectedDirection = Math.sign(values.at(-1) - values[0]);
+  const directionReversals = values
+    .slice(1)
+    .map((value, index) => value - values[index])
+    .filter((delta) => Math.abs(delta) >= 0.03 && Math.sign(delta) !== expectedDirection).length;
+  const tail = values.slice(-10);
+  const tailJitterRangeM = Math.max(...tail) - Math.min(...tail);
+  const remoteMaxDeltaM =
+    samples.remote.length === 0
+      ? 0
+      : Math.max(
+          ...samples.local.map((sample, index) => {
+            const remote = samples.remote[index];
+            return remote === undefined ? 0 : Math.hypot(sample.x - remote.x, sample.z - remote.z);
+          }),
+        );
+  return {
+    backwardHoldMs,
+    dominantAxis,
+    travelDistanceM: Math.max(xTravel, zTravel),
+    directionReversals,
+    tailJitterRangeM,
+    remoteMaxDeltaM,
+    reconciliationEnabled: true,
+    result:
+      Math.max(xTravel, zTravel) >= 1 && directionReversals === 0 && tailJitterRangeM <= 0.05
+        ? 'pass'
+        : 'fail',
+  };
+}
+
+function eventSummary(snapshots) {
+  const events = new Map();
+  let eventOrderViolations = 0;
+  let payloadConflicts = 0;
+  for (const snapshot of snapshots) {
+    for (let index = 1; index < snapshot.events.length; index += 1) {
+      if (snapshot.events[index - 1].eventSequence >= snapshot.events[index].eventSequence) {
+        eventOrderViolations += 1;
+      }
+    }
+    for (const event of snapshot.events) {
+      const signature = JSON.stringify({ ...event, eventId: undefined });
+      const existing = events.get(event.eventId);
+      if (existing !== undefined && existing.signature !== signature) payloadConflicts += 1;
+      events.set(event.eventId, { ...event, signature });
+    }
+  }
+  const uniqueEvents = [...events.values()];
+  return {
+    uniqueEvents: uniqueEvents.length,
+    maxEventSequence: Math.max(0, ...uniqueEvents.map((event) => event.eventSequence)),
+    eventOrderViolations,
+    payloadConflicts,
+    typeCounts: Object.fromEntries(
+      [...new Set(uniqueEvents.map((event) => event.type))].map((type) => [
+        type,
+        uniqueEvents.filter((event) => event.type === type).length,
+      ]),
+    ),
+    attackEffects: uniqueEvents
+      .filter((event) => event.type === 'hit' || event.type === 'blocked')
+      .map((event) => ({
+        type: event.type,
+        attack: event.attack,
+        healthDelta: event.healthDelta,
+        guardDelta: event.guardDelta,
+      })),
+    signatures: Object.fromEntries(uniqueEvents.map((event) => [event.eventId, event.signature])),
+  };
+}
+
+function crossClientEventMismatches(first, second) {
+  return Object.entries(first.signatures).filter(
+    ([eventId, signature]) =>
+      second.signatures[eventId] !== undefined && second.signatures[eventId] !== signature,
+  ).length;
+}
+
+async function positionForCombat(observerPage, moverPage) {
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const attacker = await fighterState(observerPage, 'Mac-Mini');
+    const target = await fighterState(observerPage, 'Windows-Laptop');
+    const forwardSeparation = target.x - attacker.x;
+    const lateralSeparation = Math.abs(target.z - attacker.z);
+    if (forwardSeparation >= 0.65 && forwardSeparation <= 1.45 && lateralSeparation <= 0.5) {
+      return { attacker, target };
+    }
+    if (lateralSeparation > 0.5) {
+      throw new Error(
+        `Cannot position combatants: lateral separation ${lateralSeparation.toFixed(2)} m`,
+      );
+    }
+    await holdKeys(moverPage, [forwardSeparation > 1.45 ? 'w' : 's'], 80);
+    await moverPage.waitForTimeout(150);
+  }
+  const attacker = await fighterState(observerPage, 'Mac-Mini');
+  const target = await fighterState(observerPage, 'Windows-Laptop');
+  throw new Error(
+    `Cannot position combatants in range: attacker ${attacker.x}/${attacker.z}, target ${target.x}/${target.z}`,
+  );
+}
+
+async function heavyUntilRoundEnds(attackerPage, maxAttacks = 8) {
+  let attacks = 0;
+  while ((await latestSnapshot(attackerPage))?.phase === 'fighting' && attacks < maxAttacks) {
+    await attackerPage.locator('canvas.game-canvas').click({ button: 'right' });
+    attacks += 1;
+    await attackerPage.waitForTimeout(950);
+  }
+  await waitForPhase(attackerPage, 'round_result');
+  return attacks;
 }
 
 (async () => {
+  if (!Number.isFinite(backwardHoldMs) || backwardHoldMs < 10_000) {
+    throw new Error('MK005_BACKWARD_HOLD_MS must be at least 10000');
+  }
+  fs.mkdirSync(artifactDirectory, { recursive: true });
   const startedAt = Date.now();
   remoteBrowser = await chromium.connectOverCDP(remoteCdp);
   const remoteContext = remoteBrowser.contexts()[0];
   const windowsPage = remoteContext.pages()[0] ?? (await remoteContext.newPage());
+  await installSafeCollector(windowsPage);
   await windowsPage.goto(lanUrl, { waitUntil: 'networkidle' });
 
   localBrowser = await chromium.launch({ headless: false, executablePath: chromePath });
   const localContext = await localBrowser.newContext({ viewport: { width: 1440, height: 900 } });
   const macPage = await localContext.newPage();
+  await installSafeCollector(macPage);
   await macPage.goto(localUrl, { waitUntil: 'networkidle' });
 
   const consoleErrors = [];
@@ -68,72 +360,122 @@ async function hold(page, key, milliseconds) {
   await enterLobby(macPage, 'Mac-Mini');
   await enterLobby(windowsPage, 'Windows-Laptop');
   await macPage.getByRole('button', { name: 'Создать игру' }).click();
-  await macPage.getByRole('heading', { name: 'Ожидание второго игрока' }).waitFor();
+  await macPage.locator('canvas.game-canvas').waitFor();
+  await macPage.getByText('Ожидание соперника', { exact: true }).waitFor();
+  const waitingVisible = await macPage
+    .getByText('Комната открыта · движение доступно', { exact: true })
+    .isVisible();
+
+  const controlVariants = {};
+  for (const [label, keys] of [
+    ['forward', ['w']],
+    ['backward', ['s']],
+    ['strafeLeft', ['a']],
+    ['strafeRight', ['d']],
+    ['diagonal', ['w', 'd']],
+    ['reversal', ['s', 'w']],
+  ]) {
+    const before = await fighterState(macPage, 'Mac-Mini');
+    if (label === 'reversal') {
+      await holdKeys(macPage, ['s'], 350);
+      await holdKeys(macPage, ['w'], 350);
+    } else {
+      await holdKeys(macPage, keys, 450);
+    }
+    await macPage.waitForTimeout(250);
+    const after = await fighterState(macPage, 'Mac-Mini');
+    controlVariants[label] = Math.hypot(after.x - before.x, after.z - before.z);
+  }
+  const macBackwardSamples = await sampledHold(macPage, undefined, 'Mac-Mini', 's', backwardHoldMs);
+  const macBackward = analyzeBackward(macBackwardSamples);
+  await macPage.screenshot({ path: path.join(artifactDirectory, 'mk005-mac-waiting.png') });
+
   await windowsPage.getByRole('button', { name: 'Найти игру' }).click();
   await windowsPage.getByRole('button', { name: 'Подключиться' }).click();
   await Promise.all([
-    macPage.locator('canvas.game-canvas').waitFor(),
     windowsPage.locator('canvas.game-canvas').waitFor(),
+    waitForPhase(macPage, 'countdown'),
+    waitForPhase(windowsPage, 'countdown'),
   ]);
-  await Promise.all([
-    macPage.getByText('Соединение активно').waitFor(),
-    windowsPage.getByText('Соединение активно').waitFor(),
-  ]);
-  await macPage.waitForTimeout(2_000);
+  await Promise.all([waitForPhase(macPage, 'fighting'), waitForPhase(windowsPage, 'fighting')]);
   const diagnosticsStartedAt = Date.now();
   const diagnosticsAtStart = await fetch('http://127.0.0.1:3001/diagnostics').then((response) =>
     response.json(),
   );
 
-  const beforeMacMove = await positions(windowsPage);
-  await hold(macPage, 'w', 1_000);
-  await windowsPage.waitForTimeout(500);
-  const afterMacMove = await positions(windowsPage);
-  if (!changed(beforeMacMove, afterMacMove, 'Mac-Mini')) {
-    throw new Error('Windows did not observe Mac movement');
-  }
+  const windowsBackwardSamples = await sampledHold(
+    windowsPage,
+    macPage,
+    'Windows-Laptop',
+    's',
+    backwardHoldMs,
+  );
+  const windowsBackward = analyzeBackward(windowsBackwardSamples);
+  await holdKeys(windowsPage, ['w'], 1_000);
+  await windowsPage.waitForTimeout(350);
+  await positionForCombat(macPage, windowsPage);
 
-  const beforeWindowsMove = await positions(macPage);
-  await hold(windowsPage, 'd', 1_000);
+  const beforeBlock = await fighterState(macPage, 'Windows-Laptop');
+  await windowsPage.keyboard.down('Shift');
+  await waitForFighter(windowsPage, 'Windows-Laptop', (state) => state.action === 'blocking');
+  await macPage.locator('canvas.game-canvas').click({ button: 'left' });
+  const afterBlockedLight = await waitForFighter(
+    macPage,
+    'Windows-Laptop',
+    (state) => state.health < beforeBlock.health && state.guard < beforeBlock.guard,
+  );
+  await windowsPage.keyboard.up('Shift');
+  await waitForFighter(windowsPage, 'Windows-Laptop', (state) => state.action === 'idle');
   await macPage.waitForTimeout(500);
-  const afterWindowsMove = await positions(macPage);
-  if (!changed(beforeWindowsMove, afterWindowsMove, 'Windows-Laptop')) {
-    throw new Error('Mac did not observe Windows movement');
-  }
 
-  await macPage.screenshot({ path: 'output/playwright/mk004-mac-active.png' });
-  await windowsPage.screenshot({ path: 'output/playwright/mk004-windows-active.png' });
+  const firstRoundHeavyAttacks = await heavyUntilRoundEnds(macPage);
+  await waitForPhase(macPage, 'countdown');
+  await Promise.all([waitForPhase(macPage, 'fighting'), waitForPhase(windowsPage, 'fighting')]);
+  await positionForCombat(macPage, windowsPage);
+  const secondRoundHeavyAttacks = await heavyUntilRoundEnds(macPage);
+  await Promise.all([
+    waitForPhase(macPage, 'match_result'),
+    waitForPhase(windowsPage, 'match_result'),
+  ]);
+  await Promise.all([
+    macPage.getByRole('heading', { name: 'Mac-Mini WINS' }).waitFor(),
+    windowsPage.getByRole('heading', { name: 'Mac-Mini WINS' }).waitFor(),
+  ]);
+  const winnerState = await fighterState(macPage, 'Mac-Mini');
+  await Promise.all([
+    macPage.screenshot({ path: path.join(artifactDirectory, 'mk005-mac-result.png') }),
+    windowsPage.screenshot({ path: path.join(artifactDirectory, 'mk005-windows-result.png') }),
+  ]);
 
-  const observationStartedAt = Date.now();
-  let direction = 0;
-  while (Date.now() - observationStartedAt < observationMs) {
-    const keys = ['w', 'd', 's', 'a'];
-    const macKey = keys[direction % keys.length];
-    const windowsKey = keys[(direction + 1) % keys.length];
-    await Promise.all([macPage.keyboard.down(macKey), windowsPage.keyboard.down(windowsKey)]);
-    await macPage.waitForTimeout(
-      Math.min(5_000, observationMs - (Date.now() - observationStartedAt)),
-    );
-    await Promise.all([macPage.keyboard.up(macKey), windowsPage.keyboard.up(windowsKey)]);
-    direction += 1;
-  }
-
+  await macPage.getByRole('button', { name: 'Реванш' }).click();
+  await windowsPage.getByRole('button', { name: 'Реванш' }).click();
+  await waitForPhase(macPage, 'countdown');
+  await Promise.all([waitForPhase(macPage, 'fighting'), waitForPhase(windowsPage, 'fighting')]);
+  const reconnectBefore = await latestSnapshot(windowsPage);
   await windowsPage.getByRole('button', { name: 'Проверить переподключение' }).click();
-  await windowsPage.waitForTimeout(750);
-  await windowsPage.getByText('Соединение активно').waitFor({ timeout: 10_000 });
+  await windowsPage.getByText('RECONNECTING', { exact: true }).waitFor({ timeout: 5_000 });
+  await windowsPage.getByText('ONLINE', { exact: true }).waitFor({ timeout: 10_000 });
   await windowsPage.locator('canvas.game-canvas').waitFor();
-  const reconnectPassed = await windowsPage.getByText('Соединение активно').isVisible();
+  const reconnectAfter = await latestSnapshot(windowsPage);
 
-  const macHud = await macPage.locator('.match-hud').innerText();
-  const windowsHud = await windowsPage.locator('.match-hud').innerText();
+  const macHud = await macPage.locator('.match-shell').innerText();
+  const windowsHud = await windowsPage.locator('.match-shell').innerText();
   const diagnostics = await fetch('http://127.0.0.1:3001/diagnostics').then((response) =>
     response.json(),
   );
+  const diagnosticsMeasuredAt = Date.now();
   const health = await fetch('http://127.0.0.1:3001/health/live').then((response) =>
     response.json(),
   );
   const macUserAgent = await macPage.evaluate(() => navigator.userAgent);
   const windowsUserAgent = await windowsPage.evaluate(() => navigator.userAgent);
+  const macSnapshots = await collectedSnapshots(macPage);
+  const windowsSnapshots = await collectedSnapshots(windowsPage);
+  const macOutbound = await outboundSummary(macPage);
+  const windowsOutbound = await outboundSummary(windowsPage);
+  const macEvents = eventSummary(macSnapshots);
+  const windowsEvents = eventSummary(windowsSnapshots);
+  const crossClientMismatches = crossClientEventMismatches(macEvents, windowsEvents);
 
   await macPage.getByRole('button', { name: 'Вернуться в lobby' }).click();
   await Promise.all([
@@ -148,38 +490,71 @@ async function hold(page, key, milliseconds) {
     const match = new RegExp(`(\\d+(?:\\.\\d+)?) ${suffix}`, 'u').exec(hud);
     return Number(match?.[1] ?? 0);
   };
-  const readCorrectionP95 = (hud) => Number(/p95\s+(\d+(?:\.\d+)?)\s+m/u.exec(hud)?.[1] ?? 0);
+  const readCorrectionP95 = (hud) => Number(/P95\s+(\d+(?:\.\d+)?)\s+M/u.exec(hud)?.[1] ?? 0);
+  const measuredSeconds = (diagnosticsMeasuredAt - diagnosticsStartedAt) / 1_000;
+  const phaseSet = [...new Set(macSnapshots.map((snapshot) => snapshot.phase))];
   const result = {
-    startupMs: observationStartedAt - startedAt,
-    observationMs: Date.now() - observationStartedAt,
-    macHud,
-    windowsHud,
-    macFps: readMetric(macHud, 'FPS'),
-    windowsFps: readMetric(windowsHud, 'FPS'),
-    macRttMs: readMetric(macHud, 'ms'),
-    windowsRttMs: readMetric(windowsHud, 'ms'),
-    macCorrectionP95: readCorrectionP95(macHud),
-    windowsCorrectionP95: readCorrectionP95(windowsHud),
+    startupMs: diagnosticsStartedAt - startedAt,
+    observationMs: Date.now() - diagnosticsStartedAt,
+    waitingVisible,
+    controlVariants,
+    controls: { mac: macBackward, windows: windowsBackward },
+    combat: {
+      blockedHealthDamage: beforeBlock.health - afterBlockedLight.health,
+      blockedGuardDamage: beforeBlock.guard - afterBlockedLight.guard,
+      firstRoundHeavyAttacks,
+      secondRoundHeavyAttacks,
+      roundsWon: winnerState.roundWins,
+      macEvents: { ...macEvents, signatures: undefined },
+      windowsEvents: { ...windowsEvents, signatures: undefined },
+      crossClientEventMismatches: crossClientMismatches,
+    },
+    phases: {
+      seen: phaseSet,
+      fightBannerSeen: macSnapshots.some((snapshot) => snapshot.fightBannerVisible),
+      mutualRematchStarted: (macEvents.typeCounts.rematch_started ?? 0) === 1,
+    },
+    reconnect: {
+      resumed: reconnectAfter?.participants.every(
+        (participant) => participant.connection === 'connected',
+      ),
+      eventSequenceBefore: reconnectBefore?.latestEventSequence ?? 0,
+      eventSequenceAfter: reconnectAfter?.latestEventSequence ?? 0,
+      healthBefore: reconnectBefore?.participants.map(({ avatar, health, guard }) => ({
+        avatar,
+        health,
+        guard,
+      })),
+      healthAfter: reconnectAfter?.participants.map(({ avatar, health, guard }) => ({
+        avatar,
+        health,
+        guard,
+      })),
+    },
+    metrics: {
+      macFps: readMetric(macHud, 'FPS'),
+      windowsFps: readMetric(windowsHud, 'FPS'),
+      macRttMs: readMetric(macHud, 'MS'),
+      windowsRttMs: readMetric(windowsHud, 'MS'),
+      macCorrectionP95M: readCorrectionP95(macHud),
+      windowsCorrectionP95M: readCorrectionP95(windowsHud),
+      serverTickHz:
+        (diagnostics.scheduler.ticks - diagnosticsAtStart.scheduler.ticks) / measuredSeconds,
+      snapshotHz:
+        (diagnostics.scheduler.snapshots - diagnosticsAtStart.scheduler.snapshots) /
+        measuredSeconds,
+      inboundBytes: diagnostics.traffic.inboundBytes - diagnosticsAtStart.traffic.inboundBytes,
+      outboundBytes: diagnostics.traffic.outboundBytes - diagnosticsAtStart.traffic.outboundBytes,
+      rejectedMessages:
+        diagnostics.traffic.rejectedMessages - diagnosticsAtStart.traffic.rejectedMessages,
+      maxTickDurationMs: diagnostics.scheduler.maxTickDurationMs,
+    },
+    outbound: { mac: macOutbound, windows: windowsOutbound },
+    serverInputs: diagnostics.inputs,
     macUserAgent,
     windowsUserAgent,
-    beforeMacMove,
-    afterMacMove,
-    beforeWindowsMove,
-    afterWindowsMove,
-    reconnectPassed,
-    roomCountAfterLeave,
     health,
-    diagnostics,
-    observedActiveRates: {
-      tickRate:
-        (diagnostics.scheduler.ticks - diagnosticsAtStart.scheduler.ticks) /
-        ((Date.now() - diagnosticsStartedAt) / 1_000),
-      snapshotRate:
-        (diagnostics.scheduler.snapshots - diagnosticsAtStart.scheduler.snapshots) /
-        ((Date.now() - diagnosticsStartedAt) / 1_000),
-    },
-    rejectedMessagesDuringRun:
-      diagnostics.traffic.rejectedMessages - diagnosticsAtStart.traffic.rejectedMessages,
+    roomCountAfterLeave,
     consoleErrors,
   };
   process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);

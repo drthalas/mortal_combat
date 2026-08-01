@@ -91,17 +91,17 @@
 
 ## 5. Scope and Phase Model
 
-| Capability | Technical MVP | 2×2 phase | 3×3 phase |
-|------------|---------------|-----------|-----------|
-| Human players | 2 | 4 | 6 |
-| Active fighters per person | 1 | 1 | 1 |
-| Simultaneously active fighters | 2 | 4 | 6 |
-| Arenas | 1 competitive | More arenas may follow | Scaled/readable arena set |
-| Match structure | First to 2 round wins | First team to 2 round wins | Open; elimination recommended (`OQ-014`) |
-| Elimination spectating | Not normally applicable | Required | Required baseline candidate |
-| Friendly damage | Not applicable | Off | Off baseline candidate |
-| Public room list | Required | Capacity/team extension | Capacity/team extension |
-| Implementation status | Required later | Future | Future |
+| Capability                     | Technical MVP           | 2×2 phase                  | 3×3 phase                                |
+| ------------------------------ | ----------------------- | -------------------------- | ---------------------------------------- |
+| Human players                  | 2                       | 4                          | 6                                        |
+| Active fighters per person     | 1                       | 1                          | 1                                        |
+| Simultaneously active fighters | 2                       | 4                          | 6                                        |
+| Arenas                         | 1 competitive           | More arenas may follow     | Scaled/readable arena set                |
+| Match structure                | First to 2 round wins   | First team to 2 round wins | Open; elimination recommended (`OQ-014`) |
+| Elimination spectating         | Not normally applicable | Required                   | Required baseline candidate              |
+| Friendly damage                | Not applicable          | Off                        | Off baseline candidate                   |
+| Public room list               | Required                | Capacity/team extension    | Capacity/team extension                  |
+| Implementation status          | Required later          | Future                     | Future                                   |
 
 ### 5.1 Technical MVP completion content — Accepted / Frozen
 
@@ -194,6 +194,12 @@ Any connected state → Reconnection Pending → prior state / Results / Closed
 
 The 5-second grace pause and 30-second process-local return window are Accepted initial baselines from ALE-337. The terminal round/match outcome after expiry remains Proposed under `OQ-004`.
 
+### 7.7 MK-005 waiting-arena vertical slice — Implemented / Ready for Review
+
+MK-005 deliberately shortens the full future lobby flow without replacing it: creating a room places the host immediately in the primitive arena, enables movement, displays `Ожидание соперника`, and keeps the room public. The second join closes joinability, resets both primitive fighters to their spawns, and starts one authoritative `3 → 2 → 1 → FIGHT` sequence. Combat and the round timer remain disabled before `FIGHT`.
+
+Fighter selection and ready check remain requirements of the complete technical MVP; their absence from this narrow vertical slice is not a product-rule change.
+
 ## 8. Match and Round Rules
 
 ### 8.1 1×1 baseline — Accepted / Frozen
@@ -237,6 +243,12 @@ The 5-second grace pause and 30-second process-local return window are Accepted 
 - Offer `Rematch` and `Вернуться в лобби`.
 - Rematch requires both players to opt in and returns to ready confirmation before a new match.
 
+### 8.5 MK-005 lifecycle baseline — Implemented / Ready for Review
+
+The primitive combat slice implements first-to-two round wins, a 90-second timer, timeout comparison by remaining Health percentage, one 15-second sudden-death extension without reset, and a replayed round if the tie remains exact. Double KO also replays the round without awarding a point. Normal round transitions restore Health and Guard to 100, clear attacks/cooldowns, reset position/facing, and run a fresh countdown.
+
+Both rematch requests start one fresh match; leaving closes the two-seat room and returns connected guests to the lobby. The 15-second/replay remainder is a documented MK-005 temporary rule pending normal Owner change control for the broader product.
+
 ## 9. Camera, Movement, and Spatial Rules
 
 ### 9.1 Camera — Accepted / Frozen
@@ -269,6 +281,12 @@ The 5-second grace pause and 30-second process-local return window are Accepted 
 - Attack geometry is primarily horizontal with reasonable height tolerance.
 - Height tolerance must be visible and deterministic per move class; exact values belong to technical/tuning validation.
 
+### 9.5 MK-005 locomotion baseline — Implemented / Ready for Review
+
+The first playable slice uses a planar primitive arena and one shared full locomotion state for authority and prediction. A held key combination captures one normalized camera-relative world basis until the combination changes; backward and pure strafe preserve facing, while forward-bearing input may request one stable desired-facing target. This prevents camera-follow motion from feeding back into the current gesture.
+
+Validated `mk005-v1` values are 6 m/s maximum speed, 30 m/s² acceleration, 36 m/s² deceleration, 300°/s turn speed, 1,440°/s² angular acceleration, and 1,800°/s² angular deceleration. These values passed the required physical Mac/Windows slice test; they are an implementation baseline, not a silent freeze of future fighter-specific movement design.
+
 ## 10. Directional Combat System
 
 ### 10.1 Fundamental rule — Accepted / Frozen
@@ -288,15 +306,15 @@ Exact frames/times are Proposed per fighter and validated later under `OQ-007`; 
 
 ### 10.3 Attack geometries — Accepted / Frozen
 
-| Geometry | Product behavior | Required counterplay/readability |
-|----------|------------------|----------------------------------|
-| Melee arc | Sweeps a bounded sector in front of the fighter | Read origin, facing, arc width, and active moment |
-| Cone | Expands or applies through a forward cone | Leave cone, block if allowed, interrupt before active |
-| Line | Travels or checks along a narrow direction | Sidestep, parry/block if defined, use obstacle rules |
-| Projectile | Moves without homing along aim direction | See launch/path, dodge, block/parry if ability allows |
-| Ground-targeted area | Resolves at a player-selected arena point | Visible placement preview/telegraph and escape window |
-| Radial AoE | Applies around the fighter or placed origin | Read radius and startup; create distance or defensive response |
-| Dash/charge | Moves and attacks along selected direction | Predict line, sidestep, block/parry, punish recovery |
+| Geometry             | Product behavior                                | Required counterplay/readability                               |
+| -------------------- | ----------------------------------------------- | -------------------------------------------------------------- |
+| Melee arc            | Sweeps a bounded sector in front of the fighter | Read origin, facing, arc width, and active moment              |
+| Cone                 | Expands or applies through a forward cone       | Leave cone, block if allowed, interrupt before active          |
+| Line                 | Travels or checks along a narrow direction      | Sidestep, parry/block if defined, use obstacle rules           |
+| Projectile           | Moves without homing along aim direction        | See launch/path, dodge, block/parry if ability allows          |
+| Ground-targeted area | Resolves at a player-selected arena point       | Visible placement preview/telegraph and escape window          |
+| Radial AoE           | Applies around the fighter or placed origin     | Read radius and startup; create distance or defensive response |
+| Dash/charge          | Moves and attacks along selected direction      | Predict line, sidestep, block/parry, punish recovery           |
 
 ### 10.4 Hit resolution — Accepted / Frozen
 
@@ -343,6 +361,17 @@ The same geometry may hit multiple opponents. No target switch is required.
 - Projectiles have readable launch, path, speed, and avoidance opportunity.
 - At most one MVP fighter is strongly ranged.
 - Ranged tools support spacing/control and do not create a hero-shooter loop.
+
+### 10.8 MK-005 basic attack baseline — Implemented / Ready for Review
+
+Only isolated light and heavy frontal melee arcs are implemented. Both use authoritative windup, one active resolution window, recovery and cooldown; a miss remains valid and no hard lock or target completion exists.
+
+| Action | Windup / active / recovery | Cooldown | Range / full arc | Health damage | Blocked Health / Guard |
+| ------ | -------------------------- | -------- | ---------------- | ------------- | ---------------------- |
+| Light  | 100 / 67 / 250 ms          | 417 ms   | 2.00 m / 90°     | 8             | 2 / 10                 |
+| Heavy  | 300 / 100 / 500 ms         | 900 ms   | 2.35 m / 75°     | 18            | 5 / 24                 |
+
+These `mk005-v1` constants are validated for the primitive slice. They do not add combos, cancels, fighter-specific kits, specials, Energy actions, projectiles, throws, finishers, final animation timing or later geometry classes.
 
 ## 11. Defense, Control, and Anti-Infinite Rules
 
@@ -405,6 +434,12 @@ From highest to lowest when states overlap:
 8. Normal hit resolution.
 9. Simultaneous valid hits resolve together unless a higher rule intervenes.
 
+### 11.8 MK-005 minimal defense — Implemented / Ready for Review
+
+Basic block covers a 120° frontal arc. A valid blocked hit applies the action-specific reduced Health damage and Guard pressure. Guard reaching zero enters a 750 ms guard-break state. Guard does not regenerate within this slice and resets to 100 at a normal round start. Wrong-facing, empty-Guard, attacking, guard-broken, knocked-out or non-fighting targets do not receive the valid-block reduction.
+
+This is only the requested foundation. It does not implement the broader parry, dodge, breaker, throw, anti-infinite or full Guard-recovery package.
+
 ## 12. Resources and Combat Economy
 
 ### 12.1 Accepted resource set
@@ -424,38 +459,42 @@ Basic movement, normal attacks, block access, and at least one defensive movemen
 
 ### 12.3 Guard — Accepted behavior and 100 maximum; remaining values Proposed (`OQ-002`)
 
-| Rule | First-playtest value |
-|------|-------------------------------|
-| Maximum | 100 |
-| Spend | Per blocked move, based on Guard pressure class |
-| Light / heavy / special baseline pressure | 8 / 18 / 25 Guard |
-| Recovery delay | 1.25 s after block release and last received hit |
-| Recovery rate | 28 Guard per second |
-| Guard break | At zero Guard on a valid blocked hit |
-| Vulnerability | 1.0 s, with knockback but no repeated guard-break loop |
-| Post-break restart | 35 Guard after vulnerability ends |
+| Rule                                      | First-playtest value                                   |
+| ----------------------------------------- | ------------------------------------------------------ |
+| Maximum                                   | 100                                                    |
+| Spend                                     | Per blocked move, based on Guard pressure class        |
+| Light / heavy / special baseline pressure | 8 / 18 / 25 Guard                                      |
+| Recovery delay                            | 1.25 s after block release and last received hit       |
+| Recovery rate                             | 28 Guard per second                                    |
+| Guard break                               | At zero Guard on a valid blocked hit                   |
+| Vulnerability                             | 1.0 s, with knockback but no repeated guard-break loop |
+| Post-break restart                        | 35 Guard after vulnerability ends                      |
 
 Guard does not recover while actively blocking or in hit stun. The maximum of 100 is the Accepted initial technical/playtest baseline from ALE-337; every other numeric value in the table remains a tuning hypothesis.
 
 ### 12.4 Energy — Accepted behavior and 100 maximum; remaining values Proposed (`OQ-002`)
 
-| Rule | First-playtest value |
-|------|-------------------------------|
-| Maximum | 100 |
-| Passive recovery | 3 Energy per second while round is active |
-| Successful normal hit | +4 attacker Energy |
-| Successful defensive read | +8 for parry; +5 for well-timed dodge |
-| Taking damage | +2 to +6 based on severity, supporting comeback access without stat buffs |
-| Standard special | 20–30 |
-| Enhanced special | 40–50 |
-| Breaker | 60 |
-| Super | 100 |
+| Rule                      | First-playtest value                                                      |
+| ------------------------- | ------------------------------------------------------------------------- |
+| Maximum                   | 100                                                                       |
+| Passive recovery          | 3 Energy per second while round is active                                 |
+| Successful normal hit     | +4 attacker Energy                                                        |
+| Successful defensive read | +8 for parry; +5 for well-timed dodge                                     |
+| Taking damage             | +2 to +6 based on severity, supporting comeback access without stat buffs |
+| Standard special          | 20–30                                                                     |
+| Enhanced special          | 40–50                                                                     |
+| Breaker                   | 60                                                                        |
+| Super                     | 100                                                                       |
 
 Per-action cooldown or recovery remains available to prevent spamming even when Energy is sufficient. The maximum of 100 is the Accepted initial technical/playtest baseline from ALE-337; passive recovery, gain rates and costs remain Proposed.
 
 ### 12.5 Stamina decision — Accepted / Frozen baseline
 
 No separate Stamina meter. Sprint/dodge pressure should first be controlled with action recovery, cooldown, positioning risk, and combo rules. Add Stamina only after evidence shows those tools cannot create healthy pacing.
+
+### 12.6 MK-005 resource scope — Implemented / Ready for Review
+
+Health and Guard each start at 100 and are server-authoritative. Health/Guard changes, KO and round reset are reproduced identically on both clients through snapshots and uniquely sequenced events. Energy is intentionally absent because ALE-339 excludes special moves and the wider combat economy; the complete-product Health/Guard/Energy requirement remains unchanged.
 
 ## 13. Controls
 
@@ -470,36 +509,45 @@ No separate Stamina meter. Sprint/dodge pressure should first be controlled with
 
 ### 13.2 Proposed keyboard/mouse baseline — OQ-006
 
-| Action | Binding |
-|--------|---------|
-| Move | WASD |
-| Camera / aim direction | Mouse movement |
-| Light attack | Left mouse button |
-| Heavy attack | Right mouse button |
-| Block | Left Shift |
-| Dodge/dash | Space + movement direction |
-| Parry | Q |
-| Grab/throw | E |
-| Special 1 / Special 2 | 1 / 2 |
-| Enhanced modifier | F |
-| Breaker | R while eligible |
-| Super | 3 while full Energy |
+| Action                 | Binding                    |
+| ---------------------- | -------------------------- |
+| Move                   | WASD                       |
+| Camera / aim direction | Mouse movement             |
+| Light attack           | Left mouse button          |
+| Heavy attack           | Right mouse button         |
+| Block                  | Left Shift                 |
+| Dodge/dash             | Space + movement direction |
+| Parry                  | Q                          |
+| Grab/throw             | E                          |
+| Special 1 / Special 2  | 1 / 2                      |
+| Enhanced modifier      | F                          |
+| Breaker                | R while eligible           |
+| Super                  | 3 while full Energy        |
 
 ### 13.3 Proposed gamepad baseline — OQ-006
 
-| Action | Binding family |
-|--------|----------------|
-| Move | Left stick |
-| Camera / aim direction | Right stick |
-| Light / heavy attack | Face buttons |
-| Special actions | Remaining face buttons plus one modifier |
-| Block | Left trigger |
-| Dodge/dash | Right bumper + movement direction |
-| Parry | Left bumper |
-| Enhanced modifier | Right trigger |
-| Breaker / super | Deliberate two-button chord while eligible |
+| Action                 | Binding family                             |
+| ---------------------- | ------------------------------------------ |
+| Move                   | Left stick                                 |
+| Camera / aim direction | Right stick                                |
+| Light / heavy attack   | Face buttons                               |
+| Special actions        | Remaining face buttons plus one modifier   |
+| Block                  | Left trigger                               |
+| Dodge/dash             | Right bumper + movement direction          |
+| Parry                  | Left bumper                                |
+| Enhanced modifier      | Right trigger                              |
+| Breaker / super        | Deliberate two-button chord while eligible |
 
 Exact platform glyphs and remapping depend on the later technical phase. Prompts must switch when active input family changes and avoid accidental repeated action during device handoff.
+
+### 13.4 MK-005 keyboard/pointer subset — Implemented / Ready for Review
+
+- WASD: normalized camera-relative movement.
+- Primary pointer button: light attack.
+- Secondary pointer button: heavy attack.
+- Left Shift: hold/release block.
+
+Key release, blur and pointer release clear held input. Keyboard focus and pointer hover states are visible in the fighting shell. Gamepad, remapping, dodge, parry, specials and other full-product bindings remain outside this slice.
 
 ## 14. Fighter Roster
 
@@ -530,12 +578,12 @@ Exact kits, copied expressions, and asset sourcing are not accepted by the roste
 
 If Owner later replaces protected content, the prepared mapping is:
 
-| Accepted first-version identity | Prepared original replacement | Combat role to preserve only if separately accepted |
-|---------------------------------|-------------------------------|-----------------------------------------------------|
-| Sub-Zero | Aster Rime | Ice/crystalline space control and mid-range setup |
-| Scorpion | Vela Knot | Directional pursuit, tether risk, and punish pressure |
-| Raiden | Orun Vale | Lightning/resonance ranged control with melee viability |
-| Kitana | Sena Gale | Fast paired-weapon pressure and limited readable projectile |
+| Accepted first-version identity | Prepared original replacement | Combat role to preserve only if separately accepted         |
+| ------------------------------- | ----------------------------- | ----------------------------------------------------------- |
+| Sub-Zero                        | Aster Rime                    | Ice/crystalline space control and mid-range setup           |
+| Scorpion                        | Vela Knot                     | Directional pursuit, tether risk, and punish pressure       |
+| Raiden                          | Orun Vale                     | Lightning/resonance ranged control with melee viability     |
+| Kitana                          | Sena Gale                     | Fast paired-weapon pressure and limited readable projectile |
 
 Visual similarity is not legal permission. Replacement must not silently change Accepted combat behavior; any behavior change follows living-spec change control.
 
@@ -623,6 +671,10 @@ Secondary information:
 
 The MVP requires clear prompts and feedback, not a full tutorial campaign. A short first-use control card and contextual labels are recommended. Exact onboarding scope is deferred to the next product/UX task if needed.
 
+### 16.5 MK-005 fighting UI shell — Implemented / Ready for Review
+
+The original primitive shell covers guest entry, create/find room actions, public-room entries, in-arena waiting, countdown/FIGHT, Health and Guard bars, both names, round wins, round timer, connection state, round result, match result, mutual rematch and lobby return. It uses only project-created typography, CSS panels and primitive Babylon meshes; no protected franchise asset, final fighter model or final arena production is included. Energy and ability readiness are absent because their gameplay is outside MK-005.
+
 ## 17. Violence, Finishers, and Dismemberment
 
 ### 17.1 Accepted direction
@@ -661,14 +713,14 @@ ALE-337 accepts the 60 FPS target, temporary 30 FPS floor, and playtest envelope
 
 ### 18.1 Product budgets
 
-| Metric | Target | Minimum / degradation rule |
-|--------|--------|----------------------------|
-| Frame rate | 60 FPS | Temporary 30 FPS floor in worst supported scenes; sustained sub-30 is a failure |
-| Interactive entry | ≤15 s on baseline broadband after first visit | Show real progress and recoverable retry; no blank hang |
-| Local input feedback | Visible within 50 ms where prediction/local presentation allows | Never wait for a full remote round trip before basic local feedback |
-| Playable network envelope | Up to 100 ms RTT, 20 ms jitter, 2% packet loss | 100–150 ms degrades with visible warning; above envelope is reported, not hidden |
-| 1×1 combat clarity | All critical hit/defense cues visible at target quality | Reduce cosmetic effects before critical cues |
-| 2×2/3×3 foresight | Per-fighter VFX and geometry budgets scale with active count | Future modes may require stronger quality reduction, not hidden effects overflow |
+| Metric                    | Target                                                          | Minimum / degradation rule                                                       |
+| ------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Frame rate                | 60 FPS                                                          | Temporary 30 FPS floor in worst supported scenes; sustained sub-30 is a failure  |
+| Interactive entry         | ≤15 s on baseline broadband after first visit                   | Show real progress and recoverable retry; no blank hang                          |
+| Local input feedback      | Visible within 50 ms where prediction/local presentation allows | Never wait for a full remote round trip before basic local feedback              |
+| Playable network envelope | Up to 100 ms RTT, 20 ms jitter, 2% packet loss                  | 100–150 ms degrades with visible warning; above envelope is reported, not hidden |
+| 1×1 combat clarity        | All critical hit/defense cues visible at target quality         | Reduce cosmetic effects before critical cues                                     |
+| 2×2/3×3 foresight         | Per-fighter VFX and geometry budgets scale with active count    | Future modes may require stronger quality reduction, not hidden effects overflow |
 
 ### 18.2 Target device proposal — OQ-005
 
@@ -807,6 +859,14 @@ Each future phase report includes:
 - risks;
 - verdict: `Ready for Review`, `Needs Fix`, or `Blocked`.
 
+### 20.6 MK-005 evidence checkpoint — Ready for Review
+
+The physical run used independent clients: Mac Mini Chrome 150/WebGPU and a physical Windows laptop Edge 150/WebGL2. It exercised waiting movement, direction variants, ten-second backward holds, join/countdown/FIGHT, block, authoritative damage, two KO rounds, match result, mutual rematch, reconnect, lobby return and room cleanup. Both clients rendered at 60 FPS; server simulation/snapshot rates were 59.98/19.99 Hz; correction p95 was 0.00 m on both; all 35 combat events matched with zero order/payload conflict; no message was rejected.
+
+A seeded application-frame proxy separately observed 104.74 ms RTT with configured 50 ms each way and 2% eligible-frame loss. It passed backward movement, block, hit, one KO round and event-idempotence checks. This is explicit WebSocket application-frame impairment, not raw operating-system packet shaping.
+
+Evidence: [MK-005 test report](../specs/004-playable-combat/test-report.md), [network evidence](../specs/004-playable-combat/network-evidence.md), and [machine record](../tests/evidence/mk005-2026-07-31.json).
+
 ## 21. Reference Validation and IP Risk
 
 ### 21.1 Reference checklist — Accepted / Frozen
@@ -878,23 +938,27 @@ No implementation, architecture, map enlargement, respawn rule, or objective mod
 
 The future technical MVP is ready for review only when all applicable criteria have evidence:
 
-| Area | Ready when |
-|------|------------|
-| Access | Public test URL opens on the approved Windows/macOS browser matrix |
-| Identity | Temporary-name entry works without account/profile |
-| Discovery | Open room appears in `Найти игру` with required metadata |
-| Lobby | Join, selection, ready state, and started-room rejection are consistent |
-| Match | Two independent clients complete first-to-two round wins |
-| Combat | Directional hit/miss, all required base actions, defense, and resources work |
-| Controls | Full match completed on keyboard/mouse and gamepad |
-| Lifecycle | Round reset, result, rematch, return, disconnect, and reconnect are exercised |
-| Performance | Approved FPS, load, responsiveness, and network envelopes are measured |
-| Railway | Future auto-deploy from `main`, public URL, runtime logs, and real-time connection are verified |
-| Evidence | Devices, browsers, URL, logs, measurements, screenshots/video, and scenario results recorded |
-| Reference | Original-content/reference checklist records intended behavior and deviations |
-| Living docs | Spec, GDD, architecture/ADR, acceptance, traceability, limitations, and evidence agree |
+| Area        | Ready when                                                                                      |
+| ----------- | ----------------------------------------------------------------------------------------------- |
+| Access      | Public test URL opens on the approved Windows/macOS browser matrix                              |
+| Identity    | Temporary-name entry works without account/profile                                              |
+| Discovery   | Open room appears in `Найти игру` with required metadata                                        |
+| Lobby       | Join, selection, ready state, and started-room rejection are consistent                         |
+| Match       | Two independent clients complete first-to-two round wins                                        |
+| Combat      | Directional hit/miss, all required base actions, defense, and resources work                    |
+| Controls    | Full match completed on keyboard/mouse and gamepad                                              |
+| Lifecycle   | Round reset, result, rematch, return, disconnect, and reconnect are exercised                   |
+| Performance | Approved FPS, load, responsiveness, and network envelopes are measured                          |
+| Railway     | Future auto-deploy from `main`, public URL, runtime logs, and real-time connection are verified |
+| Evidence    | Devices, browsers, URL, logs, measurements, screenshots/video, and scenario results recorded    |
+| Reference   | Original-content/reference checklist records intended behavior and deviations                   |
+| Living docs | Spec, GDD, architecture/ADR, acceptance, traceability, limitations, and evidence agree          |
 
 If mandatory two-client proof cannot use either physical Windows laptop or VM fallback, the implementation-phase verdict is `Blocked`.
+
+### 24.1 MK-005 readiness boundary
+
+MK-005 proves a narrower playable combat vertical slice: guest room discovery, waiting arena, keyboard/pointer controls, basic light/heavy/block, Health/Guard, full best-of-three lifecycle, rematch, return and reconnect on two physical clients. It does not claim the complete technical MVP ready because fighter selection/ready, four final fighters, final arena, Energy/special/defense systems, gamepad, public Railway deployment and the remaining geometry/content evidence are later phases.
 
 ## 25. Open Questions Summary
 

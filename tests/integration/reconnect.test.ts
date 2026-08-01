@@ -35,14 +35,27 @@ async function activePair(url: string) {
   const second = await hello(url, 'B');
   first.client.send({ v: PROTOCOL_VERSION, type: 'create_room', payload: {} });
   const room = (await first.client.next('room_joined')).payload.room;
+  await first.client.next(
+    'slice_started',
+    (message) => message.payload.snapshot.match.phase === 'waiting',
+  );
   second.client.send({
     v: PROTOCOL_VERSION,
     type: 'join_room',
     payload: { roomId: room.roomId },
   });
-  await first.client.next('slice_started');
-  await second.client.next('slice_started');
-  return { first, second };
+  await second.client.next('room_joined');
+  const [firstStarted, secondStarted] = await Promise.all([
+    first.client.next(
+      'slice_started',
+      (message) => message.payload.snapshot.match.phase === 'countdown',
+    ),
+    second.client.next(
+      'slice_started',
+      (message) => message.payload.snapshot.match.phase === 'countdown',
+    ),
+  ]);
+  return { first, second, room, firstStarted, secondStarted };
 }
 
 describe('active-session reconnect', () => {
@@ -102,5 +115,131 @@ describe('active-session reconnect', () => {
     expect((await second.client.next('room_closed', () => true, 2_500)).payload.reason).toBe(
       'session_expired',
     );
+  });
+
+  it('restores combat state and event watermark without duplicating damage or match result', async () => {
+    running = createGameServer({
+      port: 0,
+      host: '127.0.0.1',
+      allowedOrigins: [],
+      config: {
+        ...defaultGameConfig,
+        combat: {
+          ...defaultGameConfig.combat,
+          light: {
+            ...defaultGameConfig.combat.light,
+            windupMs: 17,
+            activeMs: 17,
+            recoveryMs: 17,
+            cooldownMs: 51,
+          },
+        },
+        round: {
+          ...defaultGameConfig.round,
+          countdownMs: 17,
+          fightBannerMs: 17,
+          durationMs: 10_000,
+          resultMs: 17,
+        },
+      },
+    });
+    const address = await running.start();
+    const url = `ws://127.0.0.1:${address.port}/ws`;
+    const { first, second, room, firstStarted, secondStarted } = await activePair(url);
+    const firstId = firstStarted.payload.participantId;
+    const secondId = secondStarted.payload.participantId;
+    const authoritativeRoom = running.rooms.get(room.roomId)!;
+    const attacker = authoritativeRoom.participants.find(
+      (participant) => participant.participantId === firstId,
+    )!;
+    const target = authoritativeRoom.participants.find(
+      (participant) => participant.participantId === secondId,
+    )!;
+    const placeInRange = (): void => {
+      attacker.position = { x: -0.75, z: 0 };
+      attacker.facing = { x: 1, z: 0 };
+      target.position = { x: 0.75, z: 0 };
+      target.facing = { x: -1, z: 0 };
+    };
+
+    await first.client.next('snapshot', (message) => message.payload.match.phase === 'fighting');
+    placeInRange();
+    first.client.send({
+      v: PROTOCOL_VERSION,
+      type: 'combat_command',
+      payload: { sequence: 1, clientTime: 1, action: 'light' },
+    });
+    await first.client.next('snapshot', (message) =>
+      message.payload.participants.some(
+        (participant) => participant.participantId === secondId && participant.health === 92,
+      ),
+    );
+    await first.client.next('snapshot', (message) =>
+      message.payload.participants.some(
+        (participant) =>
+          participant.participantId === firstId &&
+          participant.action.type === 'idle' &&
+          participant.cooldownUntilTick <= message.payload.serverTick,
+      ),
+    );
+
+    attacker.roundWins = 1;
+    target.health = 8;
+    placeInRange();
+    first.client.send({
+      v: PROTOCOL_VERSION,
+      type: 'combat_command',
+      payload: { sequence: 2, clientTime: 2, action: 'light' },
+    });
+    const completed = await first.client.next(
+      'snapshot',
+      (message) => message.payload.match.phase === 'match_result',
+    );
+    const completedWatermark = completed.payload.match.latestEventSequence;
+    const completedEventIds = completed.payload.match.recentEvents.map((event) => event.eventId);
+    expect(
+      completed.payload.match.recentEvents.filter((event) => event.type === 'match_ended'),
+    ).toHaveLength(1);
+    expect(
+      completed.payload.match.recentEvents.filter(
+        (event) => event.type === 'hit' && event.targetParticipantId === secondId,
+      ),
+    ).toHaveLength(2);
+
+    const originalClaim = first.welcome.payload.reconnectClaim;
+    first.client.terminate();
+    await second.client.next(
+      'session_status',
+      (message) => message.payload.status === 'reconnecting',
+    );
+    const resumed = await hello(url, 'A', originalClaim);
+    expect(resumed.welcome.payload.resumed).toBe(true);
+    const restored = await resumed.client.next('slice_started');
+    const restoredAttacker = restored.payload.snapshot.participants.find(
+      (participant) => participant.participantId === firstId,
+    )!;
+    const restoredTarget = restored.payload.snapshot.participants.find(
+      (participant) => participant.participantId === secondId,
+    )!;
+    expect(restored.payload.snapshot.match.phase).toBe('match_result');
+    expect(restored.payload.snapshot.match.latestEventSequence).toBe(completedWatermark);
+    expect(restored.payload.snapshot.match.recentEvents.map((event) => event.eventId)).toEqual(
+      completedEventIds,
+    );
+    expect(
+      restored.payload.snapshot.match.recentEvents.filter((event) => event.type === 'match_ended'),
+    ).toHaveLength(1);
+    expect(restoredAttacker.roundWins).toBe(2);
+    expect(restoredTarget.health).toBe(0);
+
+    const later = await resumed.client.next('snapshot');
+    expect(later.payload.match.latestEventSequence).toBe(completedWatermark);
+    expect(later.payload.match.recentEvents.map((event) => event.eventId)).toEqual(
+      completedEventIds,
+    );
+    expect(
+      later.payload.participants.find((participant) => participant.participantId === secondId)
+        ?.health,
+    ).toBe(0);
   });
 });

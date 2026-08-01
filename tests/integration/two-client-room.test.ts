@@ -1,92 +1,94 @@
-import { once } from 'node:events';
-
 import { afterEach, describe, expect, it } from 'vitest';
-import WebSocket from 'ws';
 
-import {
-  PROTOCOL_VERSION,
-  decodeServerMessage,
-  encodeMessage,
-  type ServerMessage,
-} from '@mk/protocol';
+import { defaultGameConfig } from '@mk/game-config';
+import { PROTOCOL_VERSION } from '@mk/protocol';
 
 import { createGameServer, type GameServer } from '../../apps/game-server/src/server.js';
+import { WsTestClient } from '../helpers/ws-test-client.js';
 
 let running: GameServer | undefined;
+const clients: WsTestClient[] = [];
 
 afterEach(async () => {
+  for (const client of clients.splice(0)) client.terminate();
   await running?.stop();
   running = undefined;
 });
 
-async function nextMessage(socket: WebSocket): Promise<ServerMessage> {
-  const [data] = (await once(socket, 'message')) as [WebSocket.RawData];
-  return decodeServerMessage(data.toString());
-}
-
-async function nextMessages(socket: WebSocket, count: number): Promise<ServerMessage[]> {
-  return await new Promise((resolve, reject) => {
-    const messages: ServerMessage[] = [];
-    const onError = (error: Error): void => reject(error);
-    const onMessage = (data: WebSocket.RawData): void => {
-      messages.push(decodeServerMessage(data.toString()));
-      if (messages.length === count) {
-        socket.off('message', onMessage);
-        socket.off('error', onError);
-        resolve(messages);
-      }
-    };
-    socket.on('message', onMessage);
-    socket.on('error', onError);
+async function identified(url: string, displayName: string): Promise<WsTestClient> {
+  const client = await WsTestClient.connect(url);
+  clients.push(client);
+  client.send({
+    v: PROTOCOL_VERSION,
+    type: 'hello',
+    payload: { displayName, clientBuild: 'room-test' },
   });
-}
-
-function send(socket: WebSocket, message: Parameters<typeof encodeMessage>[0]): void {
-  socket.send(encodeMessage(message));
+  await client.next('welcome');
+  return client;
 }
 
 describe('two-client room flow', () => {
-  it('creates, lists, joins, and starts one primitive slice', async () => {
-    running = createGameServer({ port: 0, host: '127.0.0.1', allowedOrigins: [] });
+  it('enters a waiting arena immediately, stays listed, and starts one countdown on join', async () => {
+    running = createGameServer({
+      port: 0,
+      host: '127.0.0.1',
+      allowedOrigins: [],
+      config: {
+        ...defaultGameConfig,
+        round: { ...defaultGameConfig.round, countdownMs: 100, fightBannerMs: 50 },
+      },
+    });
     const address = await running.start();
-    const clientA = new WebSocket(`ws://127.0.0.1:${address.port}/ws`);
-    const clientB = new WebSocket(`ws://127.0.0.1:${address.port}/ws`);
-    await Promise.all([once(clientA, 'open'), once(clientB, 'open')]);
+    const url = `ws://127.0.0.1:${address.port}/ws`;
+    const host = await identified(url, 'Host');
+    const guest = await identified(url, 'Guest');
 
-    send(clientA, {
+    host.send({ v: PROTOCOL_VERSION, type: 'create_room', payload: {} });
+    const room = (await host.next('room_joined')).payload.room;
+    const waiting = await host.next('slice_started');
+    expect(waiting.payload.snapshot.match.phase).toBe('waiting');
+    expect(waiting.payload.snapshot.participants).toHaveLength(1);
+
+    host.send({
       v: PROTOCOL_VERSION,
-      type: 'hello',
-      payload: { displayName: 'A', clientBuild: 'test' },
+      type: 'input',
+      payload: {
+        sequence: 1,
+        clientTime: 1,
+        move: { x: 0, z: 1 },
+        facing: { x: 1, z: 0 },
+      },
     });
-    send(clientB, {
-      v: PROTOCOL_VERSION,
-      type: 'hello',
-      payload: { displayName: 'B', clientBuild: 'test' },
+    await host.next('snapshot', (message) => message.payload.participants[0]!.position.z > 0);
+
+    guest.send({ v: PROTOCOL_VERSION, type: 'list_rooms', payload: {} });
+    expect((await guest.next('room_list')).payload.rooms[0]).toMatchObject({
+      roomId: room.roomId,
+      status: 'waiting',
+      joinable: true,
     });
-    expect((await nextMessage(clientA)).type).toBe('welcome');
-    expect((await nextMessage(clientB)).type).toBe('welcome');
 
-    send(clientA, { v: PROTOCOL_VERSION, type: 'create_room', payload: {} });
-    const joinedA = await nextMessage(clientA);
-    expect(joinedA.type).toBe('room_joined');
-    if (joinedA.type !== 'room_joined') throw new Error('Expected room_joined');
-
-    send(clientB, { v: PROTOCOL_VERSION, type: 'list_rooms', payload: {} });
-    const list = await nextMessage(clientB);
-    expect(list.type).toBe('room_list');
-
-    const messagesFromA = nextMessages(clientA, 1);
-    const messagesFromB = nextMessages(clientB, 2);
-    send(clientB, {
+    guest.send({
       v: PROTOCOL_VERSION,
       type: 'join_room',
-      payload: { roomId: joinedA.payload.room.roomId },
+      payload: { roomId: room.roomId },
     });
-    const messages = [...(await messagesFromA), ...(await messagesFromB)];
-    expect(messages.some((message) => message.type === 'slice_started')).toBe(true);
-    expect(messages.filter((message) => message.type === 'slice_started')).toHaveLength(2);
+    await guest.next('room_joined');
+    const [hostStarted, guestStarted] = await Promise.all([
+      host.next('slice_started', (message) => message.payload.snapshot.match.phase === 'countdown'),
+      guest.next('slice_started'),
+    ]);
+    expect(hostStarted.payload.snapshot.match.countdownEndsAtTick).toBe(
+      guestStarted.payload.snapshot.match.countdownEndsAtTick,
+    );
+    expect(hostStarted.payload.snapshot.participants.map((entry) => entry.position.x)).toEqual([
+      -2, 2,
+    ]);
 
-    clientA.close();
-    clientB.close();
+    const fighting = await host.next(
+      'snapshot',
+      (message) => message.payload.match.phase === 'fighting',
+    );
+    expect(fighting.payload.match.roundEndsAtTick).toBeGreaterThan(fighting.payload.serverTick);
   });
 });

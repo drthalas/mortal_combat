@@ -1,6 +1,6 @@
 # ADR-0003 — Authoritative Server with Prediction and Interpolation
 
-**Status**: Accepted / Frozen; primitive movement subset verified by MK-004
+**Status**: Accepted / Frozen; primitive movement and basic combat subsets verified by MK-004/MK-005
 **Date**: 2026-07-31
 **Decision source**: ALE-337 / MK-003
 
@@ -16,7 +16,7 @@ The server alone owns identity, legal actions, movement bounds, hit geometry/out
 
 ## Evidence
 
-See [network-decision-matrix.md](../../specs/002-technical-architecture/network-decision-matrix.md), [network-protocol.md](../../specs/002-technical-architecture/contracts/network-protocol.md), and primary references in [research.md](../../specs/002-technical-architecture/research.md).
+See [network-decision-matrix.md](../../specs/002-technical-architecture/network-decision-matrix.md), [network-protocol.md](../../specs/002-technical-architecture/contracts/network-protocol.md), and primary references in [research.md](../../specs/002-technical-architecture/research.md). MK-005 verifies protocol v2 light/heavy/block authority, full-state locomotion replay, ordered combat-event idempotence, reconnect resync and controlled application-frame impairment; see the [MK-005 test report](../../specs/004-playable-combat/test-report.md) and [ADR-0005](./ADR-0005-shared-locomotion-authoritative-combat.md).
 
 ## Consequences
 

@@ -5,6 +5,7 @@ import Fastify from 'fastify';
 import WebSocket, { WebSocketServer } from 'ws';
 
 import { defaultGameConfig, type GameConfig } from '@mk/game-config';
+import { millisecondsToTicks } from '@mk/game-core';
 import { createJsonLogger, type StructuredLogger } from '@mk/observability';
 import {
   PROTOCOL_VERSION,
@@ -18,6 +19,7 @@ import {
 } from '@mk/protocol';
 
 import { RoomError, RoomRegistry } from './lobby/room-registry.js';
+import { CombatCommandError } from './match/combat-system.js';
 import { MatchInputError, MatchScheduler } from './match/match-scheduler.js';
 import { SessionError, SessionRegistry, type GuestSession } from './session/session-registry.js';
 
@@ -134,7 +136,7 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
         lastTickDurationMs: scheduler.metrics.lastTickDurationMs,
         maxTickDurationMs: scheduler.metrics.maxTickDurationMs,
       },
-      inputs: rooms.activeRooms().flatMap((room) =>
+      inputs: rooms.playableRooms().flatMap((room) =>
         room.participants.map((participant) => ({
           avatar: participant.avatar,
           accepted: participant.acceptedInputs,
@@ -142,6 +144,9 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
           lastEnqueued: participant.lastEnqueuedInput,
           lastProcessed: participant.lastProcessedInput,
           availableRateTokens: participant.inputRateTokens,
+          acceptedCombatCommands: participant.acceptedCombatCommands,
+          rejectedCombatCommands: participant.rejectedCombatCommands,
+          lastProcessedCombatCommand: participant.lastProcessedCombatCommand,
         })),
       ),
       traffic: { ...traffic },
@@ -182,7 +187,7 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
   ): ServerMessage | undefined => {
     if (session.roomId === undefined || session.participantId === undefined) return undefined;
     const room = rooms.get(session.roomId);
-    if (room === undefined || room.status !== 'active') return undefined;
+    if (room === undefined || room.status === 'closed') return undefined;
     return {
       v: PROTOCOL_VERSION,
       type: 'slice_started',
@@ -195,8 +200,25 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
           snapshotRate: config.network.snapshotRate,
           interpolationMs: config.network.interpolationMs,
           moveSpeed: config.movement.speed,
+          acceleration: config.movement.acceleration,
+          deceleration: config.movement.deceleration,
+          turnSpeed: (config.movement.turnSpeedDegrees * Math.PI) / 180,
+          angularAcceleration: (config.movement.angularAccelerationDegrees * Math.PI) / 180,
+          angularDeceleration: (config.movement.angularDecelerationDegrees * Math.PI) / 180,
           arenaHalfWidth: config.arena.halfWidth,
           arenaHalfDepth: config.arena.halfDepth,
+          maxPendingInputs: config.network.inputBurst,
+          countdownTicks: millisecondsToTicks(config.round.countdownMs, config.network.tickRate),
+          fightBannerTicks: millisecondsToTicks(
+            config.round.fightBannerMs,
+            config.network.tickRate,
+          ),
+          roundDurationTicks: millisecondsToTicks(config.round.durationMs, config.network.tickRate),
+          suddenDeathTicks: millisecondsToTicks(
+            config.round.suddenDeathMs,
+            config.network.tickRate,
+          ),
+          resultTicks: millisecondsToTicks(config.round.resultMs, config.network.tickRate),
         },
       },
     };
@@ -288,7 +310,7 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
       return;
     }
     const session = requireSession(context);
-    if (message.type !== 'input' && message.type !== 'ping')
+    if (message.type !== 'input' && message.type !== 'combat_command' && message.type !== 'ping')
       enforceControlRate(context, Date.now());
 
     switch (message.type) {
@@ -314,11 +336,14 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
             participantId: created.participant.participantId,
           },
         });
+        const started = sliceStarted(session, scheduler.snapshot(created.room.roomId));
+        if (started !== undefined) send(socket, started);
         logger.info('room.created', { roomId: created.room.roomId, sessionId: session.sessionId });
         break;
       }
       case 'join_room': {
         const joined = rooms.join(message.payload.roomId, session);
+        scheduler.activate(joined.room.roomId);
         sessions.bindParticipant(
           session.sessionId,
           joined.participant.participantId,
@@ -349,6 +374,18 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
           throw new MatchInputError('Session has no active participant', 'NOT_IN_ACTIVE_ROOM');
         }
         scheduler.enqueue(session.participantId, message.payload);
+        break;
+      case 'combat_command':
+        if (session.participantId === undefined) {
+          throw new CombatCommandError('Combat is not active', 'COMBAT_NOT_ACTIVE');
+        }
+        scheduler.enqueueCombat(session.participantId, message.payload);
+        break;
+      case 'request_rematch':
+        if (session.participantId === undefined) {
+          throw new CombatCommandError('Rematch is not available', 'REMATCH_NOT_AVAILABLE');
+        }
+        scheduler.requestRematch(session.participantId);
         break;
       case 'ping':
         send(socket, {
@@ -407,7 +444,8 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
         if (
           error instanceof RoomError ||
           error instanceof SessionError ||
-          error instanceof MatchInputError
+          error instanceof MatchInputError ||
+          error instanceof CombatCommandError
         ) {
           sendError(socket, error.code, error.message, true, requestId);
         } else if (error instanceof ProtocolDecodeError) {
@@ -444,7 +482,14 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
         if (found !== undefined) {
           found.participant.connection = 'reconnecting';
           found.participant.inputQueue.length = 0;
+          found.participant.combatQueue.length = 0;
+          found.participant.movementIntent = {
+            move: { x: 0, z: 0 },
+            facing: { ...found.participant.facing },
+          };
           found.participant.lastEnqueuedInput = found.participant.lastProcessedInput;
+          found.participant.lastEnqueuedCombatCommand =
+            found.participant.lastProcessedCombatCommand;
           broadcastRoom(found.room.roomId, {
             v: PROTOCOL_VERSION,
             type: 'session_status',
@@ -501,7 +546,7 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
       ready = false;
       if (sweepTimer !== undefined) clearInterval(sweepTimer);
       scheduler.stop();
-      for (const room of [...rooms.activeRooms()]) closeRoom(room.roomId, 'server_shutdown');
+      for (const room of [...rooms.playableRooms()]) closeRoom(room.roomId, 'server_shutdown');
       for (const socket of contexts.keys()) socket.close(1001, 'Server shutdown');
       await new Promise<void>((resolve) => wss.close(() => resolve()));
       await app.close();

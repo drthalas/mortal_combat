@@ -42,20 +42,35 @@ describe('documentation artifacts', () => {
     expect(missing).toEqual([]);
   });
 
-  it('keeps the physical evidence record structurally safe and complete', () => {
-    const evidence = JSON.parse(
+  it('keeps the physical evidence records structurally safe and complete', () => {
+    const mk004 = JSON.parse(
       readFileSync('tests/evidence/mk004-2026-07-31.json', 'utf8'),
     ) as Record<string, unknown>;
-    expect(evidence).toMatchObject({
+    expect(mk004).toMatchObject({
       feature: 'MK-004',
       protocolVersion: 1,
       configIdentity: 'mk004-v1',
       result: 'pass',
     });
-    expect(evidence.environment).toBeInstanceOf(Array);
-    expect(evidence.environment).toHaveLength(2);
-    expect(JSON.stringify(evidence)).not.toMatch(
-      /"(?:reconnectClaim|authorization|privateKey|password|secret|token)"\s*:/iu,
-    );
+    const mk005 = JSON.parse(
+      readFileSync('tests/evidence/mk005-2026-07-31.json', 'utf8'),
+    ) as Record<string, unknown>;
+    expect(mk005).toMatchObject({
+      feature: 'MK-005',
+      protocolVersion: 2,
+      configIdentity: 'mk005-v1',
+      controls: { reconciliationEnabled: true, result: 'pass' },
+      combat: { uniqueEvents: 35, eventOrderViolations: 0, result: 'pass' },
+      reconnect: { resumed: true, duplicateEffectObserved: false },
+      impairment: { configuredLossRate: 0.02, result: 'pass' },
+      result: 'pass',
+    });
+    for (const evidence of [mk004, mk005]) {
+      expect(evidence.environment).toBeInstanceOf(Array);
+      expect(evidence.environment).toHaveLength(2);
+      expect(JSON.stringify(evidence)).not.toMatch(
+        /"(?:reconnectClaim|authorization|privateKey|password|secret|token)"\s*:/iu,
+      );
+    }
   });
 });

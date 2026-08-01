@@ -1,8 +1,9 @@
 import type { GameConfig } from '@mk/game-config';
 import { stepParticipant } from '@mk/game-core';
-import type { InputMessage, WorldSnapshot } from '@mk/protocol';
+import type { CombatCommandMessage, InputMessage, WorldSnapshot } from '@mk/protocol';
 
 import type { RoomRegistry } from '../lobby/room-registry.js';
+import { CombatSystem } from './combat-system.js';
 
 export class MatchInputError extends Error {
   public constructor(
@@ -24,6 +25,7 @@ export interface MatchMetrics {
 
 export class MatchScheduler {
   private timer: ReturnType<typeof setInterval> | undefined;
+  private readonly combat: CombatSystem;
   public readonly metrics: MatchMetrics = {
     startedAt: Date.now(),
     ticks: 0,
@@ -36,7 +38,9 @@ export class MatchScheduler {
     private readonly rooms: RoomRegistry,
     private readonly config: GameConfig,
     private readonly publish: (snapshot: WorldSnapshot) => void,
-  ) {}
+  ) {
+    this.combat = new CombatSystem(rooms, config);
+  }
 
   public start(): void {
     if (this.timer !== undefined) return;
@@ -48,10 +52,30 @@ export class MatchScheduler {
     this.timer = undefined;
   }
 
+  public activate(roomId: string): void {
+    const room = this.rooms.get(roomId);
+    if (room === undefined || room.status !== 'active' || room.participants.length !== 2) {
+      throw new Error(`Active two-participant room ${roomId} not found`);
+    }
+    this.combat.startMatch(room);
+  }
+
+  public enqueueCombat(
+    participantId: string,
+    command: CombatCommandMessage['payload'],
+    now = Date.now(),
+  ): void {
+    this.combat.enqueue(participantId, command, now);
+  }
+
+  public requestRematch(participantId: string): void {
+    this.combat.requestRematch(participantId);
+  }
+
   public enqueue(participantId: string, input: InputMessage['payload'], now = Date.now()): void {
     const found = this.rooms.findParticipant(participantId);
-    if (found === undefined || found.room.status !== 'active') {
-      throw new MatchInputError('Participant is not in an active room', 'NOT_IN_ACTIVE_ROOM');
+    if (found === undefined || found.room.status === 'closed') {
+      throw new MatchInputError('Participant is not in a playable room', 'NOT_IN_ACTIVE_ROOM');
     }
     const participant = found.participant;
     if (input.sequence <= participant.lastEnqueuedInput) {
@@ -74,6 +98,7 @@ export class MatchScheduler {
       throw new MatchInputError('Input rate limit exceeded', 'INPUT_RATE_LIMITED');
     }
     if (participant.inputQueue.length >= this.config.network.inputQueueLimit) {
+      participant.rejectedInputs += 1;
       throw new MatchInputError('Input queue limit exceeded', 'INPUT_RATE_LIMITED');
     }
     participant.inputRateTokens -= 1;
@@ -85,26 +110,44 @@ export class MatchScheduler {
   public step(now = Date.now()): void {
     const started = performance.now();
     const snapshotEvery = this.config.network.tickRate / this.config.network.snapshotRate;
-    for (const room of this.rooms.activeRooms()) {
+    for (const room of this.rooms.playableRooms()) {
       room.serverTick += 1;
       for (const participant of room.participants) {
         const input = participant.inputQueue.at(-1);
         participant.inputQueue.length = 0;
-        if (input === undefined || participant.connection !== 'connected') continue;
+        if (input !== undefined) {
+          participant.movementIntent = { move: input.move, facing: input.facing };
+          participant.lastProcessedInput = input.sequence;
+        }
+        if (participant.connection !== 'connected') continue;
         const next = stepParticipant(
-          { position: participant.position, facing: participant.facing },
-          { move: input.move, facing: input.facing },
+          {
+            position: participant.position,
+            velocity: participant.velocity,
+            facing: participant.facing,
+            angularVelocity: participant.angularVelocity,
+          },
+          room.match.phase === 'waiting' || room.match.phase === 'fighting'
+            ? participant.movementIntent
+            : { move: { x: 0, z: 0 }, facing: participant.facing },
           {
             tickRate: this.config.network.tickRate,
             moveSpeed: this.config.movement.speed,
+            acceleration: this.config.movement.acceleration,
+            deceleration: this.config.movement.deceleration,
+            turnSpeed: (this.config.movement.turnSpeedDegrees * Math.PI) / 180,
+            angularAcceleration: (this.config.movement.angularAccelerationDegrees * Math.PI) / 180,
+            angularDeceleration: (this.config.movement.angularDecelerationDegrees * Math.PI) / 180,
             arenaHalfWidth: this.config.arena.halfWidth,
             arenaHalfDepth: this.config.arena.halfDepth,
           },
         );
         participant.position = next.position;
+        participant.velocity = next.velocity;
         participant.facing = next.facing;
-        participant.lastProcessedInput = input.sequence;
+        participant.angularVelocity = next.angularVelocity;
       }
+      this.combat.step(room);
       if (room.serverTick % snapshotEvery === 0) {
         this.metrics.snapshots += 1;
         this.publish(this.snapshot(room.roomId, now));
@@ -120,8 +163,8 @@ export class MatchScheduler {
 
   public snapshot(roomId: string, now = Date.now()): WorldSnapshot {
     const room = this.rooms.get(roomId);
-    if (room === undefined || room.status !== 'active') {
-      throw new Error(`Active room ${roomId} not found`);
+    if (room === undefined || room.status === 'closed') {
+      throw new Error(`Playable room ${roomId} not found`);
     }
     return {
       roomId,
@@ -130,6 +173,7 @@ export class MatchScheduler {
       participants: room.participants.map((participant) =>
         this.rooms.snapshotParticipant(participant),
       ),
+      match: this.rooms.snapshotMatch(room),
     };
   }
 }

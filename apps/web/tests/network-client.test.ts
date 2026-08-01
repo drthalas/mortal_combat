@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
+
 import { describe, expect, it } from 'vitest';
 
-import { createRequestId } from '../src/net/network-client.js';
+import { createRequestId, updateGameplayReady } from '../src/net/network-client.js';
 
 describe('browser request IDs', () => {
   it('uses getRandomValues-compatible bytes without requiring crypto.randomUUID', () => {
@@ -9,5 +11,40 @@ describe('browser request IDs', () => {
     });
 
     expect(requestId).toBe('abababababababababababababababab');
+  });
+});
+
+describe('browser gameplay availability', () => {
+  it('enters gameplay for a waiting slice and leaves only when the room closes', () => {
+    expect(updateGameplayReady(false, 'slice_started')).toBe(true);
+    expect(updateGameplayReady(true, 'room_joined')).toBe(true);
+    expect(updateGameplayReady(true, 'snapshot')).toBe(true);
+    expect(updateGameplayReady(true, 'room_closed')).toBe(false);
+  });
+});
+
+describe('fighting-game shell contract', () => {
+  it('contains the required lobby, HUD, phase, result, and accessible interaction landmarks', () => {
+    const app = readFileSync(new URL('../src/app/App.tsx', import.meta.url), 'utf8');
+    const styles = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
+
+    for (const required of [
+      'MK-005 · PLAYABLE COMBAT',
+      'Ожидание соперника',
+      'Health',
+      'Guard',
+      'FIGHT',
+      'Left Shift',
+      'Реванш',
+      'fighting-shell',
+      'hud-fighter',
+      'maxPendingInputs',
+    ]) {
+      expect(app).toContain(required);
+    }
+    expect(styles).toContain(':focus-visible');
+    expect(styles).toContain('.fighting-shell');
+    expect(styles).toContain('.hud-fighter');
+    expect(styles).toContain('@media (prefers-reduced-motion: reduce)');
   });
 });

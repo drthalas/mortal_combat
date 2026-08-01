@@ -23,6 +23,7 @@ ADR используются для фиксации важных решений
 ## Реестр
 
 - `ADR-0001-ai-agent-speckit-workflow.md` — принят: workflow ИИ-агент + SpecKit.
-- `ADR-0002-browser-runtime-babylonjs.md` — proposed for review: Babylon.js.
-- `ADR-0003-authoritative-network-model.md` — proposed for review: authoritative server, prediction/reconciliation/interpolation.
-- `ADR-0004-railway-mvp-topology.md` — proposed for review: web + single-replica game service, ephemeral state.
+- `ADR-0002-browser-runtime-babylonjs.md` — accepted/frozen: Babylon.js.
+- `ADR-0003-authoritative-network-model.md` — accepted/frozen: authoritative server, prediction/reconciliation/interpolation.
+- `ADR-0004-railway-mvp-topology.md` — accepted/frozen: web + single-replica game service, ephemeral state.
+- `ADR-0005-shared-locomotion-authoritative-combat.md` — proposed for review: stable camera-relative sampling, shared full locomotion state and authoritative combat events.
