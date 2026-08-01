@@ -1,6 +1,6 @@
 # ADR-0002 — Babylon.js as Browser 3D Runtime
 
-**Status**: Proposed for review
+**Status**: Accepted / Frozen; primitive path verified by MK-004
 **Date**: 2026-07-31
 **Decision source**: ALE-337 / MK-003
 

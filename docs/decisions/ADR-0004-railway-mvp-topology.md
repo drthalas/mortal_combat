@@ -1,6 +1,6 @@
 # ADR-0004 — Railway MVP Topology and Ephemeral State
 
-**Status**: Proposed for review
+**Status**: Accepted / Frozen; deployment remains unimplemented
 **Date**: 2026-07-31
 **Decision source**: ALE-337 / MK-003
 

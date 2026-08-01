@@ -112,3 +112,37 @@ TBD
 
 - Owner review of ADR-0002…0004 and TOQ-001…003.
 - Separate authorization before the future implementation tasks or Railway mutation.
+
+## 2026-07-31 — Реализован primitive two-client network slice
+
+### Итог
+
+По ALE-338 / MK-004 создан отдельный `pnpm` workspace и реализован минимальный browser/server slice: guest entry, public two-seat room, primitive Babylon scene, camera-relative movement, authoritative Node server, prediction/reconciliation/interpolation, reconnect/resync, diagnostics, automated tests и physical Mac Mini + Windows laptop evidence.
+
+### Значимые решения реализации
+
+- Node.js 24 Active LTS, pnpm 11.9.0 и strict TypeScript 6.0.3 закреплены exact версиями.
+- WebGPU загружается лениво и имеет WebGL2 fallback; React/DOM остаётся вне scene loop.
+- Server simulation: 60 Hz; snapshots: 20 Hz; remote interpolation: 100 ms.
+- Input admission: token bucket 60/s, capacity 90; очередь bounded и coalesces до latest legal command per tick.
+- Reconnect claim является one-use, process-local, hash-indexed, вращается при resume и не попадает в evidence/logs.
+- Development StrictMode отключён, поскольку двойной async mount создавал конфликтующие Babylon WebGPU devices на одном canvas.
+
+### Проверки и evidence
+
+- Vitest: 12 test files, 27 tests passed.
+- Lint, strict typecheck, builds и scoped format check прошли.
+- Physical evidence: Mac Mini Chrome/WebGPU + Windows 10 LTSC Edge/WebGL2, 121.226 s, 60 FPS на обоих клиентах, 59.83/19.94 Hz server rates, reconnect и cleanup passed.
+- Correction p95: 0.10 m Mac / 0.00 m Windows; controlled 100 ms/2% shaping не выполнялся из-за отсутствия безопасного воспроизводимого пути.
+- Полный отчёт: `specs/003-primitive-network-slice/test-report.md`.
+
+### Не реализовано
+
+- Combat, attacks/hits/damage/resources, fighter selection/models, final arena/assets, rounds/results/rematch.
+- Accounts, persistence, team modes, Railway configuration и deployment.
+- Publication cycle — до `Accepted / Frozen` от Review ChatGPT.
+
+### Дальнейшие шаги
+
+- Review ChatGPT проверяет diff и physical evidence.
+- Только после acceptance: один scoped commit, push, PR/checks/review, merge и main sync.

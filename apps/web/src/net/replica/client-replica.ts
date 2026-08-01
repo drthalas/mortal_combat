@@ -1,0 +1,198 @@
+import {
+  interpolateTransform,
+  stepParticipant,
+  type MovementIntent,
+  type ParticipantTransform,
+} from '@mk/game-core';
+import type { InputMessage, ParticipantSnapshot, WorldSnapshot } from '@mk/protocol';
+
+export interface ReplicaConfig {
+  readonly tickRate: number;
+  readonly snapshotRate: number;
+  readonly interpolationMs: number;
+  readonly moveSpeed: number;
+  readonly arenaHalfWidth: number;
+  readonly arenaHalfDepth: number;
+}
+
+interface PendingInput {
+  readonly sequence: number;
+  readonly clientTime: number;
+  readonly intent: MovementIntent;
+}
+
+interface RemoteFrame {
+  readonly serverTime: number;
+  readonly participant: ParticipantSnapshot;
+}
+
+export interface RenderParticipant extends ParticipantTransform {
+  readonly participantId: string;
+  readonly displayName: string;
+  readonly avatar: 'amber' | 'cyan';
+  readonly connection: 'connected' | 'reconnecting';
+}
+
+export class ClientReplica {
+  private sequence = 0;
+  private pending: PendingInput[] = [];
+  private readonly remoteFrames = new Map<string, RemoteFrame[]>();
+  private readonly metadata = new Map<string, ParticipantSnapshot>();
+  private local: ParticipantTransform;
+  private corrections = 0;
+  private readonly correctionSamples: number[] = [];
+  private clockOffsetMs = 0;
+
+  public constructor(
+    public readonly localParticipantId: string,
+    initial: WorldSnapshot,
+    public readonly config: ReplicaConfig,
+  ) {
+    const local = initial.participants.find(
+      (participant) => participant.participantId === localParticipantId,
+    );
+    if (local === undefined) throw new Error('Initial snapshot does not contain local participant');
+    this.sequence = local.lastProcessedInput;
+    this.local = { position: { ...local.position }, facing: { ...local.facing } };
+    this.remember(initial);
+  }
+
+  public get localTransform(): ParticipantTransform {
+    return this.local;
+  }
+
+  public get pendingCount(): number {
+    return this.pending.length;
+  }
+
+  public get correctionCount(): number {
+    return this.corrections;
+  }
+
+  public get correctionP95(): number {
+    if (this.correctionSamples.length === 0) return 0;
+    const ordered = [...this.correctionSamples].sort((left, right) => left - right);
+    return ordered[Math.ceil(ordered.length * 0.95) - 1] ?? 0;
+  }
+
+  public get maxCorrection(): number {
+    return Math.max(0, ...this.correctionSamples);
+  }
+
+  public setClockOffset(offsetMs: number): void {
+    if (Number.isFinite(offsetMs)) this.clockOffsetMs = offsetMs;
+  }
+
+  public predict(intent: MovementIntent, clientTime = performance.now()): InputMessage['payload'] {
+    this.sequence += 1;
+    const command: PendingInput = { sequence: this.sequence, clientTime, intent };
+    this.pending.push(command);
+    this.local = this.step(this.local, intent);
+    return {
+      sequence: command.sequence,
+      clientTime: command.clientTime,
+      move: { ...intent.move },
+      facing: { ...intent.facing },
+    };
+  }
+
+  public applySnapshot(snapshot: WorldSnapshot): void {
+    this.remember(snapshot);
+    const authoritative = snapshot.participants.find(
+      (participant) => participant.participantId === this.localParticipantId,
+    );
+    if (authoritative === undefined) return;
+
+    const before = this.local;
+    this.pending = this.pending.filter(
+      (input) => input.sequence > authoritative.lastProcessedInput,
+    );
+    this.local = {
+      position: { ...authoritative.position },
+      facing: { ...authoritative.facing },
+    };
+    for (const pending of this.pending) {
+      this.local = this.step(this.local, pending.intent);
+    }
+    const correction = Math.hypot(
+      before.position.x - this.local.position.x,
+      before.position.z - this.local.position.z,
+    );
+    if (correction > 1e-6) {
+      this.correctionSamples.push(correction);
+      if (this.correctionSamples.length > 512) this.correctionSamples.shift();
+    }
+    if (correction > 0.05) {
+      this.corrections += 1;
+    }
+  }
+
+  public renderParticipants(clientTime = Date.now()): Map<string, RenderParticipant> {
+    const rendered = new Map<string, RenderParticipant>();
+    const localMetadata = this.metadata.get(this.localParticipantId);
+    if (localMetadata !== undefined) {
+      rendered.set(this.localParticipantId, {
+        participantId: localMetadata.participantId,
+        displayName: localMetadata.displayName,
+        avatar: localMetadata.avatar,
+        connection: localMetadata.connection,
+        position: { ...this.local.position },
+        facing: { ...this.local.facing },
+      });
+    }
+
+    const targetServerTime = clientTime + this.clockOffsetMs - this.config.interpolationMs;
+    for (const [participantId, frames] of this.remoteFrames) {
+      if (participantId === this.localParticipantId || frames.length === 0) continue;
+      const metadata = this.metadata.get(participantId);
+      if (metadata === undefined) continue;
+      const afterIndex = frames.findIndex((frame) => frame.serverTime >= targetServerTime);
+      let transform: ParticipantTransform;
+      if (afterIndex <= 0) {
+        const frame = frames[Math.max(0, afterIndex)] ?? frames[0]!;
+        transform = {
+          position: { ...frame.participant.position },
+          facing: { ...frame.participant.facing },
+        };
+      } else {
+        const before = frames[afterIndex - 1]!;
+        const after = frames[afterIndex]!;
+        const duration = Math.max(1, after.serverTime - before.serverTime);
+        transform = interpolateTransform(
+          { position: before.participant.position, facing: before.participant.facing },
+          { position: after.participant.position, facing: after.participant.facing },
+          (targetServerTime - before.serverTime) / duration,
+        );
+      }
+      rendered.set(participantId, {
+        participantId,
+        displayName: metadata.displayName,
+        avatar: metadata.avatar,
+        connection: metadata.connection,
+        position: transform.position,
+        facing: transform.facing,
+      });
+    }
+    return rendered;
+  }
+
+  private remember(snapshot: WorldSnapshot): void {
+    for (const participant of snapshot.participants) {
+      this.metadata.set(participant.participantId, participant);
+      if (participant.participantId === this.localParticipantId) continue;
+      const frames = this.remoteFrames.get(participant.participantId) ?? [];
+      frames.push({ serverTime: snapshot.serverTime, participant });
+      if (frames.length > 120) frames.splice(0, frames.length - 120);
+      this.remoteFrames.set(participant.participantId, frames);
+    }
+  }
+
+  private step(current: ParticipantTransform, intent: MovementIntent): ParticipantTransform {
+    return stepParticipant(current, intent, {
+      tickRate: this.config.tickRate,
+      moveSpeed: this.config.moveSpeed,
+      arenaHalfWidth: this.config.arenaHalfWidth,
+      arenaHalfDepth: this.config.arenaHalfDepth,
+    });
+  }
+}

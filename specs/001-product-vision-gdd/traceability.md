@@ -189,3 +189,14 @@ When implementation begins, extend the requirement matrix without changing its i
 | FR-xxx | TBD in Technical Architecture + MVP Plan | EV-xxx | Not evaluated | None recorded |
 
 Do not mark `Implemented` or `Verified` from documentation alone.
+
+## MK-004 implementation extension
+
+| Product requirement area | Implementation reference | Evidence | Result |
+| ------------------------ | ------------------------ | -------- | ------ |
+| FR-001–010 network-first first slice | `apps/web`, `apps/game-server`, shared packages | MK-004 room/movement tests and physical run | Primitive subset Verified |
+| FR-011–019 guest/lobby/reconnect | session/room registries and browser transport | reconnect/room integration + physical cleanup | Primitive subset Verified |
+| FR-061–063 performance/device baseline | Babylon WebGPU/WebGL2 and diagnostics | 60 FPS both clients; 59.83/19.94 Hz | Primitive subset Verified |
+| FR-068–072 validation/evidence | `tests/evidence`, MK-004 report/traceability | Mac Mini + physical Windows laptop | Primitive subset Verified |
+
+No combat, controls-completeness, content, Railway, full-match, or team-mode product requirement is marked implemented by MK-004.

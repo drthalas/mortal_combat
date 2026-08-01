@@ -1,6 +1,6 @@
 # Technical Traceability
 
-**Direction**: Owner source → product requirement → technical requirement → decision/design → future task → future evidence.
+**Direction**: Owner source → product requirement → technical requirement → decision/design → task → evidence.
 
 ## Source Ledger
 
@@ -51,4 +51,4 @@
 
 ## Evidence Rule
 
-No row is `Implemented` or `Verified` in MK-003. Future tasks append implementation paths and `EV-*` artifact links without replacing stable `FR-*`, `TR-*`, ADR, test or task IDs. A deviation must cite the new Owner/ADR source and update all affected rows before implementation continues.
+MK-003 itself produced no implementation. MK-004 now verifies only the primitive subset documented in `specs/003-primitive-network-slice/traceability.md`; all combat, content, load, full-match, Railway, and team-mode rows remain planned. A deviation must cite the new Owner/ADR source and update all affected rows before implementation continues.

@@ -1,0 +1,57 @@
+{
+  "feature": "MK-004",
+  "build": "working-tree-mk004",
+  "protocolVersion": 1,
+  "configIdentity": "mk004-v1",
+  "environment": [
+    {
+      "device": "Mac Mini",
+      "operatingSystem": "macOS host",
+      "browser": "Google Chrome 150",
+      "graphicsPath": "webgpu",
+      "address": "127.0.0.1:5173"
+    },
+    {
+      "device": "Physical Windows laptop",
+      "operatingSystem": "Windows 10 Enterprise LTSC",
+      "browser": "Microsoft Edge 150 headless via CDP",
+      "graphicsPath": "webgl2",
+      "address": "192.168.1.72:5173"
+    }
+  ],
+  "scenario": [
+    "Mac and Windows entered distinct guest names",
+    "Mac created a public room and Windows found and joined it",
+    "Both independent clients entered the same primitive scene",
+    "Windows observed Mac movement and facing",
+    "Mac observed Windows movement and facing",
+    "Both clients supplied movement for 121226 ms",
+    "Windows disconnected and resumed the same authoritative participant",
+    "Both clients returned to lobby and the room list was empty"
+  ],
+  "metrics": {
+    "macFps": 60,
+    "windowsFps": 60,
+    "frameTimeMs": 16.67,
+    "macRttMs": 0,
+    "windowsRttMs": 2,
+    "serverTickHz": 59.82899120870298,
+    "snapshotHz": 19.94299706956766,
+    "inboundBytes": 3272886,
+    "outboundBytes": 4174855,
+    "reconciliationCorrections": 545,
+    "macCorrectionP95M": 0.1,
+    "windowsCorrectionP95M": 0,
+    "rejectedMessages": 449,
+    "maxTickDurationMs": 1.592667,
+    "startupMs": 9873,
+    "observationMs": 121226
+  },
+  "result": "pass",
+  "deviations": [
+    "The physical Windows laptop used installed Edge in headless CDP mode because the existing SSH path did not expose an interactive browser session.",
+    "The 121-second token-bucket run recorded 449 rate-limited buffered commands from the Windows headless client; a subsequent instrumented run on the same logic recorded zero rejected inputs per participant and zero rejected messages during its measured interval.",
+    "Controlled 100 ms RTT and 2% loss shaping was not executed because no safe reproducible shaping path was available on the physical laptop."
+  ],
+  "recordedAt": "2026-07-31T20:23:30.000Z"
+}
