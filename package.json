@@ -12,15 +12,17 @@
     "build": "pnpm -r --if-present build",
     "build:packages": "pnpm --filter './packages/**' -r build",
     "dev": "pnpm build:packages && concurrently --kill-others-on-fail --names server,web 'pnpm --filter @mk/game-server dev' 'pnpm --filter @mk/web dev -- --host 0.0.0.0'",
-    "format": "prettier --write package.json pnpm-workspace.yaml tsconfig.base.json eslint.config.mjs vitest.config.ts '.specify/feature.json' 'apps/**/*.{ts,tsx,css,html,json}' 'packages/**/*.{ts,tsx,json}' 'tests/**/*.{ts,tsx,md,cjs}' 'specs/003-primitive-network-slice/**/*.md' 'specs/004-playable-combat/**/*.md'",
-    "format:check": "prettier --check package.json pnpm-workspace.yaml tsconfig.base.json eslint.config.mjs vitest.config.ts '.specify/feature.json' 'apps/**/*.{ts,tsx,css,html,json}' 'packages/**/*.{ts,tsx,json}' 'tests/**/*.{ts,tsx,md,cjs}' 'specs/003-primitive-network-slice/**/*.md' 'specs/004-playable-combat/**/*.md'",
+    "format": "prettier --write package.json pnpm-workspace.yaml tsconfig.base.json eslint.config.mjs vitest.config.ts '.specify/feature.json' 'apps/**/*.{ts,tsx,css,html,json}' 'packages/**/*.{ts,tsx,json}' 'tests/**/*.{ts,tsx,md,cjs}' 'tools/**/*.{mjs,md,json}' 'assets/**/*.json' 'specs/003-primitive-network-slice/**/*.md' 'specs/004-playable-combat/**/*.md' 'specs/005-test-fighter-pipeline/**/*.md'",
+    "format:check": "prettier --check package.json pnpm-workspace.yaml tsconfig.base.json eslint.config.mjs vitest.config.ts '.specify/feature.json' 'apps/**/*.{ts,tsx,css,html,json}' 'packages/**/*.{ts,tsx,json}' 'tests/**/*.{ts,tsx,md,cjs}' 'tools/**/*.{mjs,md,json}' 'assets/**/*.json' 'specs/003-primitive-network-slice/**/*.md' 'specs/004-playable-combat/**/*.md' 'specs/005-test-fighter-pipeline/**/*.md'",
     "lint": "eslint .",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm build:packages && vitest run",
     "test:unit": "pnpm build:packages && vitest run packages/game-core packages/game-config apps/web/tests",
     "test:contract": "pnpm build:packages && vitest run packages/protocol tests/contract",
     "test:integration": "pnpm build:packages && vitest run apps/game-server/tests tests/integration tests/network",
-    "audit": "pnpm audit --audit-level high"
+    "audit": "pnpm audit --audit-level high",
+    "asset:fighter:build": "tools/blender/build-test-fighter.sh",
+    "asset:fighter:validate": "node tools/assets/validate-fighter-assets.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

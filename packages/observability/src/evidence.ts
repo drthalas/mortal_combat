@@ -79,8 +79,61 @@ export interface ImpairmentEvidence {
   readonly result: 'pass' | 'fail' | 'blocked';
 }
 
+export type FighterSemanticEvidence =
+  | 'idle'
+  | 'forward'
+  | 'backward'
+  | 'strafeLeft'
+  | 'strafeRight'
+  | 'turn'
+  | 'light'
+  | 'heavy'
+  | 'block'
+  | 'blockedHit'
+  | 'hit'
+  | 'knockout'
+  | 'reset';
+
+export interface FighterAssetClientEvidence {
+  readonly device: string;
+  readonly status: 'ready' | 'fallback';
+  readonly loadCount: number;
+  readonly fetchCount: number;
+  readonly transferredBytes: number;
+  readonly instanceCount: number;
+  readonly readyMs: number;
+  readonly minimumFps: number;
+  readonly maxBelow30Ms: number;
+  readonly activeClipsSeen: readonly FighterSemanticEvidence[];
+  readonly consoleErrors: readonly string[];
+}
+
+export interface FighterAssetEvidence {
+  readonly assetId: 'prototype-vanguard';
+  readonly assetVersion: string;
+  readonly pipelineVersion: 'mk006a-blender-1';
+  readonly glbSha256: string;
+  readonly glbBytes: number;
+  readonly sourceBytes: number;
+  readonly decodedTextureBytes: number;
+  readonly clients: readonly FighterAssetClientEvidence[];
+  readonly stateCoverage: readonly FighterSemanticEvidence[];
+  readonly screenshots: readonly string[];
+  readonly visualReview: {
+    readonly silhouette: 'pass' | 'fail';
+    readonly materials: 'pass' | 'fail';
+    readonly deformation: 'pass' | 'fail';
+    readonly groundContact: 'pass' | 'fail';
+    readonly transitions: 'pass' | 'fail';
+    readonly rootMotion: 'pass' | 'fail';
+    readonly findings: readonly string[];
+  };
+  readonly fallbackSmoke: 'pass' | 'fail';
+  readonly result: 'pass' | 'fail' | 'blocked';
+}
+
 export interface EvidenceRecord {
-  readonly feature: 'MK-004' | 'MK-005';
+  readonly feature: 'MK-004' | 'MK-005' | 'MK-006A';
   readonly build: string;
   readonly protocolVersion: number;
   readonly configIdentity: string;
@@ -92,6 +145,7 @@ export interface EvidenceRecord {
   readonly phases?: PhaseEvidence;
   readonly reconnect?: ReconnectEvidence;
   readonly impairment?: ImpairmentEvidence;
+  readonly fighterAsset?: FighterAssetEvidence;
   readonly result: 'pass' | 'fail' | 'blocked';
   readonly deviations: readonly string[];
   readonly recordedAt: string;

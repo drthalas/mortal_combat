@@ -1,0 +1,214 @@
+{
+  "assetId": "prototype-vanguard",
+  "assetVersion": "1.0.0",
+  "bounds": {
+    "max": [1.1100000143051147, 0.22015979886054993, 2.0],
+    "min": [-1.1100000143051147, -0.27000001072883606, 0.0]
+  },
+  "budgets": {
+    "decodedTextureBytes": 4194304,
+    "glbBytes": 2097152,
+    "materialSlots": 4,
+    "sourceBytes": 8388608,
+    "triangles": 12000,
+    "vertices": 8000
+  },
+  "clips": {
+    "backward": {
+      "action": "PV_locomotion_backward",
+      "blendInSeconds": 0.12,
+      "durationSeconds": 1.0,
+      "loop": true,
+      "rootMotion": "none"
+    },
+    "block": {
+      "action": "PV_block_idle",
+      "blendInSeconds": 0.12,
+      "durationSeconds": 1.0,
+      "loop": true,
+      "rootMotion": "none"
+    },
+    "blockedHit": {
+      "action": "PV_hit_blocked",
+      "blendInSeconds": 0.08,
+      "durationSeconds": 0.36666666666666664,
+      "loop": false,
+      "rootMotion": "none"
+    },
+    "forward": {
+      "action": "PV_locomotion_forward",
+      "blendInSeconds": 0.12,
+      "durationSeconds": 0.8,
+      "loop": true,
+      "rootMotion": "none"
+    },
+    "heavy": {
+      "action": "PV_attack_heavy",
+      "blendInSeconds": 0.08,
+      "durationSeconds": 0.9,
+      "loop": false,
+      "rootMotion": "none"
+    },
+    "hit": {
+      "action": "PV_hit_normal",
+      "blendInSeconds": 0.08,
+      "durationSeconds": 0.4666666666666667,
+      "loop": false,
+      "rootMotion": "none"
+    },
+    "idle": {
+      "action": "PV_idle",
+      "blendInSeconds": 0.12,
+      "durationSeconds": 2.0,
+      "loop": true,
+      "rootMotion": "none"
+    },
+    "knockout": {
+      "action": "PV_knockout",
+      "blendInSeconds": 0.08,
+      "durationSeconds": 1.2,
+      "loop": false,
+      "rootMotion": "none"
+    },
+    "light": {
+      "action": "PV_attack_light",
+      "blendInSeconds": 0.08,
+      "durationSeconds": 0.43333333333333335,
+      "loop": false,
+      "rootMotion": "none"
+    },
+    "reset": {
+      "action": "PV_round_reset",
+      "blendInSeconds": 0.08,
+      "durationSeconds": 0.8666666666666667,
+      "loop": false,
+      "rootMotion": "none"
+    },
+    "strafeLeft": {
+      "action": "PV_strafe_left",
+      "blendInSeconds": 0.12,
+      "durationSeconds": 0.9,
+      "loop": true,
+      "rootMotion": "none"
+    },
+    "strafeRight": {
+      "action": "PV_strafe_right",
+      "blendInSeconds": 0.12,
+      "durationSeconds": 0.9,
+      "loop": true,
+      "rootMotion": "none"
+    },
+    "turn": {
+      "action": "PV_turn",
+      "blendInSeconds": 0.12,
+      "durationSeconds": 0.8,
+      "loop": true,
+      "rootMotion": "none"
+    }
+  },
+  "coordinateSystem": {
+    "forward": "+Z",
+    "heightMeters": 2.0,
+    "pivot": "ground-between-feet",
+    "rootMotion": "none",
+    "unit": "meter",
+    "up": "+Y"
+  },
+  "displayName": "Vanguard Prototype",
+  "fallback": {
+    "heightMeters": 2.1,
+    "radiusMeters": 0.48,
+    "type": "capsule"
+  },
+  "geometry": {
+    "materialSlots": 4,
+    "meshes": 1,
+    "primitives": 4,
+    "triangles": 5196,
+    "vertices": 3298
+  },
+  "glb": {
+    "bytes": 811400,
+    "repositoryPath": "apps/web/public/assets/fighters/prototype-vanguard/prototype-vanguard.glb",
+    "sha256": "e06b2b925e40d629aa3f6abdb0d55df78547cc3221f76aaa45cb7726386ce214",
+    "url": "/assets/fighters/prototype-vanguard/prototype-vanguard.glb"
+  },
+  "pipelineVersion": "mk006a-blender-1",
+  "provenancePath": "assets/fighters/prototype-vanguard/provenance.json",
+  "schemaVersion": 1,
+  "skeleton": {
+    "armatureName": "PV_Armature",
+    "bones": [
+      "PV_root",
+      "PV_hips",
+      "PV_spine",
+      "PV_chest",
+      "PV_neck",
+      "PV_head",
+      "PV_clavicle.L",
+      "PV_upper_arm.L",
+      "PV_forearm.L",
+      "PV_hand.L",
+      "PV_clavicle.R",
+      "PV_upper_arm.R",
+      "PV_forearm.R",
+      "PV_hand.R",
+      "PV_thigh.L",
+      "PV_shin.L",
+      "PV_foot.L",
+      "PV_thigh.R",
+      "PV_shin.R",
+      "PV_foot.R"
+    ],
+    "deformBones": 19,
+    "maxInfluences": 1,
+    "rootBone": "PV_root",
+    "skinName": "PV_Skin"
+  },
+  "source": {
+    "bytes": 2583105,
+    "repositoryPath": "assets/fighters/prototype-vanguard/source/prototype-vanguard.blend",
+    "sha256": "22f59782a9c57c0d662cd1583e2a8575110aec176f365358074bc5207a6c11cf"
+  },
+  "textures": [
+    {
+      "bytes": 90766,
+      "colorSpace": "sRGB",
+      "embedded": true,
+      "height": 512,
+      "repositoryPath": "assets/fighters/prototype-vanguard/textures/prototype-vanguard-base-color.png",
+      "semantic": "baseColor",
+      "sha256": "662ebd2d7979d569a46cdccc4a90cdd70bb6cd79641261282b725fabf2c31b10",
+      "width": 512
+    },
+    {
+      "bytes": 5732,
+      "colorSpace": "Non-Color",
+      "embedded": true,
+      "height": 512,
+      "repositoryPath": "assets/fighters/prototype-vanguard/textures/prototype-vanguard-normal.png",
+      "semantic": "normal",
+      "sha256": "66c6bffa297f6ba2171d42946876f5efe3effd4374ac5defb1fdbdb73a0d2761",
+      "width": 512
+    },
+    {
+      "bytes": 6111,
+      "colorSpace": "Non-Color",
+      "embedded": true,
+      "height": 512,
+      "repositoryPath": "assets/fighters/prototype-vanguard/textures/prototype-vanguard-metallic-roughness.png",
+      "semantic": "metallicRoughness",
+      "sha256": "161f33b5628e228cc4b7eedcfab7a8d845d4b048bf6ae859b4786b2370dc7297",
+      "width": 512
+    }
+  ],
+  "validationReportPath": "assets/fighters/prototype-vanguard/reports/validation-report.json",
+  "variants": {
+    "amber": {
+      "accent": [1.0, 0.32, 0.035]
+    },
+    "cyan": {
+      "accent": [0.025, 0.68, 1.0]
+    }
+  }
+}

@@ -69,7 +69,25 @@
 - `specs/004-playable-combat/traceability.md` — требования → код → evidence
 - `specs/004-playable-combat/known-limitations.md` — явные ограничения вертикального slice
 
-## Реализованные зоны MK-004/MK-005
+### Активная спецификация original test-fighter art pipeline
+
+- `specs/005-test-fighter-pipeline/spec.md` — scope и acceptance MK-006A
+- `specs/005-test-fighter-pipeline/visual-direction.md` — оригинальное visual direction без protected asset
+- `specs/005-test-fighter-pipeline/research.md` — сравнение source/workflow и безопасный выбор
+- `specs/005-test-fighter-pipeline/asset-pipeline.md` — versioned Blender → GLB workflow
+- `specs/005-test-fighter-pipeline/budgets.md` — frozen caps и final actuals
+- `specs/005-test-fighter-pipeline/provenance.md` — права, происхождение и redistribution policy
+- `specs/005-test-fighter-pipeline/contracts/fighter-asset.md` — manifest/GLB/cache/animation/fallback contract
+- `specs/005-test-fighter-pipeline/tasks.md` — implementation и post-acceptance publication gates
+- `specs/005-test-fighter-pipeline/test-report.md` — Blender/runtime/cross-platform итог
+- `specs/005-test-fighter-pipeline/traceability.md` — требования → код/asset → evidence
+- `specs/005-test-fighter-pipeline/known-limitations.md` — measured limitations
+- `assets/fighters/prototype-vanguard/` — original source, textures, renders, provenance и evidence
+- `apps/web/public/assets/fighters/prototype-vanguard/` — runtime manifest и GLB
+- `tools/blender/`, `tools/assets/` — bounded build и independent validation
+- `tests/evidence/mk006a-2026-08-01.json` — safe Mac/WebGPU + Windows/WebGL2 evidence
+
+## Реализованные зоны MK-004/MK-005/MK-006A
 
 MK-004 создал минимальные runtime-зоны primitive two-client slice; MK-005 развивает те же границы без смены стека:
 
@@ -80,5 +98,7 @@ MK-004 создал минимальные runtime-зоны primitive two-client
 - Runtime/network/arena/basic-combat tuning data без fighter content: `packages/game-config/`
 - Observability/evidence types: `packages/observability/`
 - Contract/integration/e2e/network/performance evidence: `tests/`
+- Original technical-art source/provenance/renders: `assets/fighters/prototype-vanguard/`
+- Presentation-only fighter manifest/cache/animation/fallback: `apps/web/src/game/`
 
-Реализован только минимальный light/heavy/block 1×1 loop. Fighter kits/models, special moves, Energy, combos, final arena/content, persistence и Railway deployment по-прежнему не реализованы. Наличие runtime-путей не означает deployed architecture.
+Реализованы минимальный light/heavy/block 1×1 loop и один оригинальный replaceable test-fighter, доказывающий art pipeline. Final roster kits/models, special moves, Energy, combos, final arena/content, persistence и Railway deployment по-прежнему не реализованы. Наличие runtime-путей не означает deployed architecture.

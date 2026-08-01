@@ -49,8 +49,8 @@ describe('shared core boundary', () => {
   });
 });
 
-describe('MK-005 scope boundary', () => {
-  it('adds no unreviewed runtime dependency or final binary game asset', () => {
+describe('MK-005/MK-006A scope boundary', () => {
+  it('adds no unreviewed runtime dependency and permits only the declared prototype binary', () => {
     const repositoryRoot = join(import.meta.dirname, '../..');
     const manifests = [
       'apps/web/package.json',
@@ -70,8 +70,37 @@ describe('MK-005 scope boundary', () => {
       }
     }
 
-    const binaryAsset = /\.(?:glb|gltf|fbx|obj|png|jpe?g|webp|gif|mp3|wav|ogg|mp4)$/iu;
+    const binaryAsset = /\.(?:glb|gltf|fbx|obj|blend|png|jpe?g|webp|gif|mp3|wav|ogg|mp4)$/iu;
     const webFiles = allFiles(join(repositoryRoot, 'apps/web'));
-    expect(webFiles.some((file) => binaryAsset.test(file))).toBe(false);
+    const allowedWebBinaries = [
+      join(
+        repositoryRoot,
+        'apps/web/public/assets/fighters/prototype-vanguard/prototype-vanguard.glb',
+      ),
+    ];
+    expect(webFiles.filter((file) => binaryAsset.test(file)).sort()).toEqual(
+      allowedWebBinaries.sort(),
+    );
+
+    const fighterRoots = [
+      join(repositoryRoot, 'assets/fighters/prototype-vanguard'),
+      join(repositoryRoot, 'apps/web/public/assets/fighters/prototype-vanguard'),
+    ];
+    const forbiddenAssetName =
+      /(?:sub[-_ ]?zero|scorpion|raiden|kitana|fatality|gore|dismember|railway)/iu;
+    for (const root of fighterRoots) {
+      for (const file of allFiles(root)) {
+        expect(file, `protected/out-of-scope asset name: ${file}`).not.toMatch(forbiddenAssetName);
+        if (!binaryAsset.test(file)) continue;
+        const content = readFileSync(file);
+        expect(
+          content.subarray(0, 40).toString('utf8'),
+          `Git LFS pointer is forbidden for the scoped regular-Git asset: ${file}`,
+        ).not.toContain('version https://git-lfs.github.com');
+        expect(statSync(file).size, `${file} exceeds the per-binary policy`).toBeLessThanOrEqual(
+          10 * 2 ** 20,
+        );
+      }
+    }
   });
 });

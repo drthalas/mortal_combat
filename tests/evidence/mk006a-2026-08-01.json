@@ -1,0 +1,206 @@
+{
+  "feature": "MK-006A",
+  "build": "working-tree-mk006a",
+  "protocolVersion": 2,
+  "configIdentity": "mk005-v1",
+  "environment": [
+    {
+      "device": "Mac Mini",
+      "operatingSystem": "macOS 26.5.2 (25F84)",
+      "browser": "Google Chrome 150",
+      "graphicsPath": "webgpu",
+      "address": "127.0.0.1:5173"
+    },
+    {
+      "device": "Windows VM on Mac Mini",
+      "operatingSystem": "Windows 11 build 10.0.26100.4349",
+      "browser": "Microsoft Edge 150 headless via isolated CDP profile",
+      "graphicsPath": "webgl2",
+      "address": "192.168.64.1:5173"
+    }
+  ],
+  "scenario": [
+    "Mac created a public room, loaded one original prototype-vanguard instance, moved through every waiting direction, and remained joinable",
+    "Windows found and joined the room through an independent VM network/browser session; each client then rendered two independently animated instances from exactly one GLB load and fetch",
+    "Both clients observed idle, forward, backward, left/right strafe, turn, reset, light, heavy, block, blocked-hit, normal-hit, and knockout semantic clips",
+    "Mac and Windows each held backward input for 10000 ms with zero direction reversals and zero tail jitter",
+    "Windows blocked a Mac light attack; both clients observed Health -2 and Guard -10 exactly once",
+    "Mac completed two authoritative rounds with 12 heavy hits, two knockouts, and one match result",
+    "Both clients observed the same 35 unique ordered combat events with zero payload conflicts or cross-client mismatches",
+    "Mutual rematch reset Health, Guard, positions, score, and presentation state; Windows then resumed the same authoritative state after reconnect",
+    "Mac returned to lobby, the room closed for both clients, and the public room list was empty",
+    "A separate forced GLB failure kept the capsule visible and movement playable with a safe user-facing error"
+  ],
+  "metrics": {
+    "macFps": 60,
+    "windowsFps": 60,
+    "frameTimeMs": 16.67,
+    "macRttMs": 1,
+    "windowsRttMs": 9,
+    "serverTickHz": 59.993471367282226,
+    "snapshotHz": 20.005595970900952,
+    "inboundBytes": 705163,
+    "outboundBytes": 6608482,
+    "reconciliationCorrections": 0,
+    "macCorrectionP95M": 0,
+    "windowsCorrectionP95M": 0,
+    "rejectedMessages": 0,
+    "maxTickDurationMs": 2.8449580000014976,
+    "startupMs": 23604,
+    "observationMs": 50522,
+    "uniqueCombatEvents": 35,
+    "eventOrderViolations": 0,
+    "crossClientEventMismatches": 0,
+    "backwardTravelM": 6,
+    "backwardTailJitterM": 0,
+    "macAssetReadyMs": 60.7,
+    "windowsAssetReadyMs": 208.1,
+    "macMinimumFps": 46,
+    "windowsMinimumFps": 39,
+    "macMaxBelow30Ms": 0,
+    "windowsMaxBelow30Ms": 0
+  },
+  "controls": {
+    "backwardHoldMs": 10000,
+    "dominantAxis": "x",
+    "travelDistanceM": 6,
+    "directionReversals": 0,
+    "tailJitterRangeM": 0,
+    "remoteMaxDeltaM": 0.71,
+    "reconciliationEnabled": true,
+    "result": "pass"
+  },
+  "combat": {
+    "blockedHealthDamage": 2,
+    "blockedGuardDamage": 10,
+    "roundsWon": 2,
+    "uniqueEvents": 35,
+    "matchEndedEvents": 1,
+    "eventOrderViolations": 0,
+    "crossClientEventMismatches": 0,
+    "result": "pass"
+  },
+  "phases": {
+    "seen": ["waiting", "countdown", "fighting", "round_result", "match_result"],
+    "fightBannerSeen": true,
+    "mutualRematchStarted": true
+  },
+  "reconnect": {
+    "resumed": true,
+    "eventSequenceBefore": 35,
+    "eventSequenceAfter": 35,
+    "duplicateEffectObserved": false
+  },
+  "fighterAsset": {
+    "assetId": "prototype-vanguard",
+    "assetVersion": "1.0.0",
+    "pipelineVersion": "mk006a-blender-1",
+    "glbSha256": "e06b2b925e40d629aa3f6abdb0d55df78547cc3221f76aaa45cb7726386ce214",
+    "glbBytes": 811400,
+    "sourceBytes": 2583105,
+    "decodedTextureBytes": 3145728,
+    "clients": [
+      {
+        "device": "Mac Mini",
+        "status": "ready",
+        "loadCount": 1,
+        "fetchCount": 1,
+        "transferredBytes": 811700,
+        "instanceCount": 2,
+        "readyMs": 60.7,
+        "minimumFps": 46,
+        "maxBelow30Ms": 0,
+        "activeClipsSeen": [
+          "idle",
+          "forward",
+          "backward",
+          "strafeLeft",
+          "strafeRight",
+          "turn",
+          "light",
+          "heavy",
+          "block",
+          "blockedHit",
+          "hit",
+          "knockout",
+          "reset"
+        ],
+        "consoleErrors": []
+      },
+      {
+        "device": "Windows VM on Mac Mini",
+        "status": "ready",
+        "loadCount": 1,
+        "fetchCount": 1,
+        "transferredBytes": 811700,
+        "instanceCount": 2,
+        "readyMs": 208.1,
+        "minimumFps": 39,
+        "maxBelow30Ms": 0,
+        "activeClipsSeen": [
+          "idle",
+          "forward",
+          "backward",
+          "strafeLeft",
+          "strafeRight",
+          "turn",
+          "light",
+          "heavy",
+          "block",
+          "blockedHit",
+          "hit",
+          "knockout",
+          "reset"
+        ],
+        "consoleErrors": []
+      }
+    ],
+    "stateCoverage": [
+      "idle",
+      "forward",
+      "backward",
+      "strafeLeft",
+      "strafeRight",
+      "turn",
+      "light",
+      "heavy",
+      "block",
+      "blockedHit",
+      "hit",
+      "knockout",
+      "reset"
+    ],
+    "screenshots": [
+      "assets/fighters/prototype-vanguard/evidence/mk006a-mac-waiting.png",
+      "assets/fighters/prototype-vanguard/evidence/mk006a-mac-blocked-hit.png",
+      "assets/fighters/prototype-vanguard/evidence/mk006a-windows-blocked-hit.png",
+      "assets/fighters/prototype-vanguard/evidence/mk006a-mac-result.png",
+      "assets/fighters/prototype-vanguard/evidence/mk006a-windows-result.png"
+    ],
+    "visualReview": {
+      "silhouette": "pass",
+      "materials": "pass",
+      "deformation": "pass",
+      "groundContact": "pass",
+      "transitions": "pass",
+      "rootMotion": "pass",
+      "findings": [
+        "The original stylized training-athlete silhouette remains readable from both chase-camera views without a protected franchise motif.",
+        "Graphite and metal regions plus amber/cyan accents remain distinguishable on both rendering paths.",
+        "Turnaround, deformation poses, runtime frames, normalized weights, and finite accessor checks found no critical shoulder, elbow, wrist, hip, knee, or foot separation.",
+        "All presentation clips remained in place while authoritative correction p95 stayed 0.00 m; no acceptance-blocking transition pop or unintended root displacement was observed.",
+        "Close-range bodies can visually overlap inside the existing MK-005 combat envelope; collision redesign is intentionally outside MK-006A."
+      ]
+    },
+    "fallbackSmoke": "pass",
+    "result": "pass"
+  },
+  "result": "pass",
+  "deviations": [
+    "The physical Windows laptop was unavailable: its saved mDNS hostname did not resolve and 192.168.1.87 timed out over SSH and returned no ICMP response. The Owner-approved Windows VM fallback was therefore used.",
+    "Windows Edge ran headless through an isolated test-only CDP profile in the separate Windows VM; no existing browser profile, credential store, secret, or user session was accessed.",
+    "The Windows user agent retains the compatibility token Windows NT 10.0; the operating system command reported build 10.0.26100.4349.",
+    "The forced-fallback smoke intentionally aborted the GLB request and produced four expected network/loader console errors only in that isolated page; the acceptance run recorded zero browser console or page errors."
+  ],
+  "recordedAt": "2026-08-01T09:43:19Z"
+}

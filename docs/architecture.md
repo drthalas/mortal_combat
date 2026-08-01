@@ -1,6 +1,6 @@
 # Technical Architecture
 
-**Status**: Accepted / Frozen under ALE-337; primitive and playable-combat subsets implemented under ALE-338/ALE-339
+**Status**: Accepted / Frozen under ALE-337; primitive, playable-combat, and one-fighter presentation subsets implemented under ALE-338/ALE-339/ALE-340
 **Date**: 2026-07-31
 **Detailed package**: [`specs/002-technical-architecture`](../specs/002-technical-architecture/)
 
@@ -55,6 +55,7 @@ No deployment is performed in MK-003. A later authorized phase connects both Rai
 - [ADR-0003 — Authoritative network](./decisions/ADR-0003-authoritative-network-model.md)
 - [ADR-0004 — Railway topology](./decisions/ADR-0004-railway-mvp-topology.md)
 - [ADR-0005 — Shared locomotion and authoritative combat](./decisions/ADR-0005-shared-locomotion-authoritative-combat.md)
+- [ADR-0006 — Versioned Blender fighter pipeline](./decisions/ADR-0006-versioned-blender-fighter-pipeline.md)
 
 ## MVP Sequence
 
@@ -84,3 +85,14 @@ See [MK-004 test report](../specs/003-primitive-network-slice/test-report.md) an
 - A physical Mac Mini Chrome/WebGPU plus Windows Edge/WebGL2 run completed block, two KO rounds, match result, mutual rematch, reconnect and lobby cleanup with 35 identical unique events and no ordering/payload mismatch.
 
 See [MK-005 test report](../specs/004-playable-combat/test-report.md), [network evidence](../specs/004-playable-combat/network-evidence.md), and [traceability](../specs/004-playable-combat/traceability.md). No dependency, final content, Railway configuration or deployment is added by MK-005.
+
+## MK-006A implementation evidence
+
+- An official checksum-pinned portable Blender 4.5.12 LTS workflow runs repository-owned scripts from factory startup with no MCP/add-on/network/secret surface and writes only declared prototype outputs.
+- One original `prototype-vanguard` source proves mesh cleanup, four-region PBR materials, a 20-bone humanoid rig, clean weights, fourteen in-place actions, embedded GLB export, machine validation, provenance and review renders.
+- The `811,400 B` GLB contains one logical skinned mesh / four primitives, three embedded 512 maps, one skin and all thirteen gameplay semantics plus one validation action. The full retained binary package is `7,123,182 B` and uses regular Git without LFS.
+- The browser validates a same-origin manifest, deduplicates one scene-local asset load, creates independent fighter instances/playback/material variants, drives presentation from existing authoritative state/events, and keeps the capsule as loading/error fallback.
+- Mac Mini Chrome 150/WebGPU and the explicitly allowed Windows VM Edge 150/WebGL2 fallback each rendered two instances at 60 final FPS, observed all thirteen semantic states, and completed the unchanged authoritative match/reconnect/cleanup flow with zero event mismatch.
+- Clean Blender exports are semantically stable but not guaranteed byte-identical. The exact cross-platform-tested GLB is checksum-pinned, and a byte-different rebuild intentionally requires renewed evidence.
+
+See [MK-006A test report](../specs/005-test-fighter-pipeline/test-report.md), [asset contract](../specs/005-test-fighter-pipeline/contracts/fighter-asset.md), and [traceability](../specs/005-test-fighter-pipeline/traceability.md). No server/protocol/config, dependency/lockfile, final roster/arena, Railway, or deployment change is added by MK-006A.

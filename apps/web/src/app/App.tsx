@@ -2,7 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { RoomSummary, ServerMessage } from '@mk/protocol';
 
-import type { GraphicsPath, PrimitiveScene } from '../game/primitive-scene.js';
+import type {
+  FighterAssetTelemetry,
+  GraphicsPath,
+  PrimitiveScene,
+} from '../game/primitive-scene.js';
 import { basisFromFacing, CameraRelativeInputSampler } from '../input/movement-input.js';
 import { NetworkClient, resolveServerUrl, type ConnectionStatus } from '../net/network-client.js';
 import { ClientReplica } from '../net/replica/client-replica.js';
@@ -26,6 +30,7 @@ function MatchView({ client, replica, connectionStatus, latency, revision }: Mat
   const [graphicsPath, setGraphicsPath] = useState<GraphicsPath>();
   const [graphicsError, setGraphicsError] = useState('');
   const [fps, setFps] = useState(0);
+  const [fighterAsset, setFighterAsset] = useState<FighterAssetTelemetry>();
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -140,7 +145,10 @@ function MatchView({ client, replica, connectionStatus, latency, revision }: Mat
     };
     simulationFrame = window.requestAnimationFrame(sampleInput);
 
-    const observations = window.setInterval(() => setFps(sceneRef.current?.fps ?? 0), 250);
+    const observations = window.setInterval(() => {
+      setFps(sceneRef.current?.fps ?? 0);
+      setFighterAsset(sceneRef.current?.assetTelemetry);
+    }, 250);
     return () => {
       simulationActive = false;
       window.cancelAnimationFrame(simulationFrame);
@@ -246,7 +254,7 @@ function MatchView({ client, replica, connectionStatus, latency, revision }: Mat
           {connectionStatus === 'connected' ? 'ONLINE' : 'RECONNECTING'}
         </span>
         <span>{Math.round(latency)} MS</span>
-        <span>
+        <span data-testid="graphics-path">
           {Math.round(fps)} FPS · {graphicsPath?.toUpperCase() ?? 'GRAPHICS'}
         </span>
         <span>
@@ -261,6 +269,30 @@ function MatchView({ client, replica, connectionStatus, latency, revision }: Mat
             {participant.position.z.toFixed(2)}
           </span>
         ))}
+        <span data-testid="fighter-asset-status">
+          ASSET {fighterAsset?.status.toUpperCase() ?? 'LOADING'} ·{' '}
+          {fighterAsset?.assetId ?? 'prototype-vanguard'}@{fighterAsset?.assetVersion ?? 'pending'}
+        </span>
+        <span data-testid="fighter-asset-loads">
+          LOAD {fighterAsset?.loadCount ?? 0} · FETCH {fighterAsset?.fetchCount ?? 0} · INST{' '}
+          {fighterAsset?.instanceCount ?? 0}
+        </span>
+        <span data-testid="fighter-asset-metrics">
+          READY {fighterAsset?.readyMs === undefined ? 'pending' : fighterAsset.readyMs.toFixed(1)}{' '}
+          MS
+          {' · '}GLB {fighterAsset?.glbBytes ?? 0} B · XFER {fighterAsset?.transferredBytes ?? 0} B
+        </span>
+        <span data-testid="fighter-active-clips">
+          CLIPS{' '}
+          {fighterAsset === undefined
+            ? 'pending'
+            : Object.entries(fighterAsset.activeClips)
+                .map(([participantId, clip]) => `${participantId.slice(0, 4)}:${clip}`)
+                .join(',') || 'none'}
+        </span>
+        {fighterAsset?.error !== undefined && (
+          <span data-testid="fighter-asset-error">{fighterAsset.error}</span>
+        )}
       </section>
       <section className="match-controls">
         <p>

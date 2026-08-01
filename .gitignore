@@ -16,3 +16,11 @@ Thumbs.db
 test-results/
 playwright-report/
 output/
+*.blend1
+*.blend2
+*.blend@
+tools/blender/__pycache__/
+assets/fighters/**/intermediate/
+assets/fighters/**/renders/frames/
+assets/fighters/**/*.gltf
+assets/fighters/**/*.bin

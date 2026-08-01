@@ -246,5 +246,80 @@ describe('ClientReplica', () => {
     );
     expect(replica.applySnapshot(next).map((entry) => entry.eventSequence)).toEqual([2]);
     expect(replica.applySnapshot(next)).toEqual([]);
+    expect(replica.renderParticipants(1_150).get(remoteId)?.presentationCue).toMatchObject({
+      semantic: 'hit',
+      eventSequence: 2,
+    });
+  });
+
+  it('expires deduplicated hit cues and adds a bounded reset cue on countdown transition', () => {
+    const hit: CombatEvent = {
+      eventId: '00000000-0000-4000-8000-000000000001',
+      eventSequence: 1,
+      serverTick: 10,
+      type: 'hit',
+      actorParticipantId: localId,
+      targetParticipantId: remoteId,
+      attack: 'light',
+      healthDelta: -8,
+    };
+    const replica = new ClientReplica(localId, snapshot(0, 1_000, -2, 2, 0), config);
+    const hitSnapshot = snapshot(
+      10,
+      1_050,
+      -2,
+      2,
+      0,
+      {},
+      {},
+      {
+        latestEventSequence: 1,
+        recentEvents: [hit],
+      },
+    );
+
+    expect(replica.applySnapshot(hitSnapshot)).toEqual([hit]);
+    expect(replica.applySnapshot(hitSnapshot)).toEqual([]);
+    expect(replica.renderParticipants(1_100).get(remoteId)?.presentationCue?.semantic).toBe('hit');
+
+    replica.applySnapshot(
+      snapshot(
+        50,
+        1_100,
+        -2,
+        2,
+        0,
+        {},
+        {},
+        {
+          latestEventSequence: 1,
+          recentEvents: [hit],
+        },
+      ),
+    );
+    expect(replica.renderParticipants(1_150).get(remoteId)?.presentationCue).toBeUndefined();
+
+    replica.applySnapshot(
+      snapshot(
+        51,
+        1_150,
+        -2,
+        2,
+        0,
+        {},
+        {},
+        {
+          phase: 'countdown',
+          countdownEndsAtTick: 231,
+          roundEndsAtTick: undefined,
+          latestEventSequence: 1,
+          recentEvents: [hit],
+        },
+      ),
+    );
+    expect(replica.renderParticipants(1_200).get(remoteId)?.presentationCue).toMatchObject({
+      semantic: 'reset',
+      eventSequence: 1,
+    });
   });
 });

@@ -15,6 +15,8 @@ import type {
   WorldSnapshot,
 } from '@mk/protocol';
 
+import type { FighterPresentationCue } from '../../game/fighter-animation-controller.js';
+
 export type ReplicaConfig = SliceConfig;
 
 interface PendingInput {
@@ -38,6 +40,8 @@ export interface RenderParticipant extends ParticipantMotionState {
   readonly action: ParticipantSnapshot['action'];
   readonly roundWins: number;
   readonly rematchRequested: boolean;
+  readonly serverTick: number;
+  readonly presentationCue?: FighterPresentationCue;
 }
 
 export class ClientReplica {
@@ -46,6 +50,7 @@ export class ClientReplica {
   private pending: PendingInput[] = [];
   private readonly remoteFrames = new Map<string, RemoteFrame[]>();
   private readonly metadata = new Map<string, ParticipantSnapshot>();
+  private readonly presentationCues = new Map<string, FighterPresentationCue>();
   private local: ParticipantMotionState;
   private currentMatch: MatchSnapshot;
   private currentServerTick: number;
@@ -75,6 +80,7 @@ export class ClientReplica {
     this.currentServerTick = initial.serverTick;
     this.presentedEventSequence = initial.match.latestEventSequence;
     this.remember(initial);
+    if (initial.match.phase === 'countdown') this.recordRoundReset(initial);
   }
 
   public get localTransform(): ParticipantTransform {
@@ -145,6 +151,8 @@ export class ClientReplica {
     if (newEvents.length > 0) {
       this.presentedEventSequence = newEvents.at(-1)!.eventSequence;
     }
+    for (const event of newEvents) this.recordPresentationEvent(event, snapshot.serverTick);
+    if (lifecycleReset) this.recordRoundReset(snapshot);
     this.remember(snapshot);
     this.currentMatch = snapshot.match;
     this.currentServerTick = snapshot.serverTick;
@@ -253,6 +261,11 @@ export class ClientReplica {
     metadata: ParticipantSnapshot,
     motion: ParticipantMotionState,
   ): RenderParticipant {
+    const presentationCue = this.presentationCues.get(metadata.participantId);
+    if (presentationCue !== undefined && presentationCue.expiresAtTick < this.currentServerTick) {
+      this.presentationCues.delete(metadata.participantId);
+    }
+    const activeCue = this.presentationCues.get(metadata.participantId);
     return {
       participantId: metadata.participantId,
       displayName: metadata.displayName,
@@ -267,6 +280,36 @@ export class ClientReplica {
       action: metadata.action,
       roundWins: metadata.roundWins,
       rematchRequested: metadata.rematchRequested,
+      serverTick: this.currentServerTick,
+      ...(activeCue === undefined ? {} : { presentationCue: activeCue }),
     };
+  }
+
+  private recordPresentationEvent(event: CombatEvent, serverTick: number): void {
+    if (event.targetParticipantId === undefined) return;
+    if (event.type === 'hit') {
+      this.presentationCues.set(event.targetParticipantId, {
+        semantic: 'hit',
+        eventSequence: event.eventSequence,
+        expiresAtTick: serverTick + Math.ceil(this.config.tickRate * 0.47),
+      });
+    } else if (event.type === 'blocked' || event.type === 'guard_broken') {
+      this.presentationCues.set(event.targetParticipantId, {
+        semantic: 'blockedHit',
+        eventSequence: event.eventSequence,
+        expiresAtTick: serverTick + Math.ceil(this.config.tickRate * 0.37),
+      });
+    }
+  }
+
+  private recordRoundReset(snapshot: WorldSnapshot): void {
+    const expiresAtTick = snapshot.serverTick + Math.ceil(this.config.tickRate * 0.87);
+    for (const participant of snapshot.participants) {
+      this.presentationCues.set(participant.participantId, {
+        semantic: 'reset',
+        eventSequence: snapshot.match.latestEventSequence,
+        expiresAtTick,
+      });
+    }
   }
 }

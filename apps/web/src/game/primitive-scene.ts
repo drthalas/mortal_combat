@@ -1,26 +1,75 @@
-import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Engine } from '@babylonjs/core/Engines/engine';
 import { WebGPUEngine } from '@babylonjs/core/Engines/webgpuEngine';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
-import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Scene } from '@babylonjs/core/scene';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 
 import type { RenderParticipant } from '../net/replica/client-replica.js';
+import { FighterAnimationController } from './fighter-animation-controller.js';
+import {
+  BabylonFighterAssetAdapter,
+  FighterAssetCache,
+  type BabylonFighterInstance,
+} from './fighter-asset-loader.js';
+import {
+  loadPrototypeFighterManifest,
+  type FighterAssetManifest,
+  type FighterSemantic,
+} from './fighter-definition.js';
 
 export type GraphicsPath = 'webgpu' | 'webgl2';
 
+export interface FighterAssetTelemetry {
+  readonly assetId: 'prototype-vanguard';
+  readonly assetVersion?: string;
+  readonly status: 'loading' | 'ready' | 'fallback';
+  readonly loadCount: number;
+  readonly fetchCount: number;
+  readonly transferredBytes: number;
+  readonly instanceCount: number;
+  readonly activeClips: Readonly<Record<string, FighterSemantic>>;
+  readonly glbBytes?: number;
+  readonly readyMs?: number;
+  readonly error?: string;
+}
+
+interface FighterPresentation {
+  readonly anchor: TransformNode;
+  readonly instance: BabylonFighterInstance;
+  readonly controller: FighterAnimationController;
+}
+
 export class PrimitiveScene {
+  private manifest: FighterAssetManifest | undefined;
+  private assetCache:
+    | FighterAssetCache<
+        Awaited<ReturnType<BabylonFighterAssetAdapter['load']>>,
+        BabylonFighterInstance
+      >
+    | undefined;
+  private readonly fighters = new Map<string, FighterPresentation>();
+  private readonly pendingFighters = new Set<string>();
+  private readonly failedFighters = new Set<string>();
+  private assetStatus: FighterAssetTelemetry['status'] = 'loading';
+  private assetError: string | undefined;
+  private assetReadyMs: number | undefined;
+  private readonly assetLoadStartedAt = performance.now();
+  private lastFrameAt = performance.now();
+  private disposed = false;
+
   private constructor(
     private readonly engine: Engine | WebGPUEngine,
     private readonly scene: Scene,
     private readonly camera: FreeCamera,
     private readonly localParticipantId: string,
     private readonly stateProvider: () => Map<string, RenderParticipant>,
-    private readonly meshes: Map<string, AbstractMesh>,
+    private readonly fallbackMeshes: Map<string, AbstractMesh>,
     public readonly graphicsPath: GraphicsPath,
   ) {}
 
@@ -82,16 +131,16 @@ export class PrimitiveScene {
       rail.material = boundaryMaterial;
     }
 
-    const meshes = new Map<string, AbstractMesh>();
     const instance = new PrimitiveScene(
       engine,
       scene,
       camera,
       localParticipantId,
       stateProvider,
-      meshes,
+      new Map(),
       graphicsPath,
     );
+    void instance.initializeFighterAssets();
     engine.runRenderLoop(() => instance.render());
     window.addEventListener('resize', instance.resize);
     return instance;
@@ -99,6 +148,45 @@ export class PrimitiveScene {
 
   public get fps(): number {
     return this.engine.getFps();
+  }
+
+  public get assetTelemetry(): FighterAssetTelemetry {
+    const activeClips = Object.fromEntries(
+      [...this.fighters].flatMap(([participantId, fighter]) =>
+        fighter.controller.activeSemantic === undefined
+          ? []
+          : [[participantId, fighter.controller.activeSemantic]],
+      ),
+    );
+    const resourceEntries =
+      this.manifest === undefined
+        ? []
+        : performance.getEntriesByName(
+            new URL(this.manifest.glb.url, window.location.href).href,
+            'resource',
+          );
+    const transferredBytes = resourceEntries.reduce(
+      (total, entry) =>
+        total +
+        (entry instanceof PerformanceResourceTiming
+          ? entry.transferSize || entry.encodedBodySize
+          : 0),
+      0,
+    );
+    return {
+      assetId: 'prototype-vanguard',
+      status: this.assetStatus,
+      loadCount: this.assetCache?.loadCount ?? 0,
+      fetchCount: resourceEntries.length,
+      transferredBytes,
+      instanceCount: this.fighters.size,
+      activeClips,
+      ...(this.manifest === undefined
+        ? {}
+        : { assetVersion: this.manifest.assetVersion, glbBytes: this.manifest.glb.bytes }),
+      ...(this.assetReadyMs === undefined ? {} : { readyMs: this.assetReadyMs }),
+      ...(this.assetError === undefined ? {} : { error: this.assetError }),
+    };
   }
 
   public movementBasis(): { forward: { x: number; z: number }; right: { x: number; z: number } } {
@@ -111,33 +199,129 @@ export class PrimitiveScene {
   }
 
   public dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
     window.removeEventListener('resize', this.resize);
+    for (const fighter of this.fighters.values()) {
+      fighter.controller.dispose();
+      this.assetCache?.release(fighter.instance);
+      fighter.anchor.dispose();
+    }
+    this.fighters.clear();
+    this.assetCache?.dispose();
     this.scene.dispose();
     this.engine.dispose();
   }
 
   private readonly resize = (): void => this.engine.resize();
 
-  private render(): void {
-    const participants = this.stateProvider();
-    for (const [participantId, participant] of participants) {
-      let mesh = this.meshes.get(participantId);
-      if (mesh === undefined) {
-        mesh = MeshBuilder.CreateCapsule(
-          `participant-${participantId}`,
-          { height: 2.1, radius: 0.48 },
-          this.scene,
-        );
-        const material = new StandardMaterial(`material-${participantId}`, this.scene);
-        material.diffuseColor =
-          participant.avatar === 'amber' ? new Color3(1, 0.48, 0.08) : new Color3(0.05, 0.75, 1);
-        material.emissiveColor =
-          participant.connection === 'reconnecting'
-            ? new Color3(0.25, 0.05, 0.05)
-            : new Color3(0.015, 0.02, 0.025);
-        mesh.material = material;
-        this.meshes.set(participantId, mesh);
+  private async initializeFighterAssets(): Promise<void> {
+    try {
+      const manifest = await loadPrototypeFighterManifest();
+      if (this.disposed) return;
+      this.manifest = manifest;
+      this.assetCache = new FighterAssetCache(new BabylonFighterAssetAdapter(this.scene, manifest));
+    } catch {
+      this.assetStatus = 'fallback';
+      this.assetError = 'Fighter manifest could not be loaded; capsule fallback is active.';
+    }
+  }
+
+  private createFallback(participant: RenderParticipant): AbstractMesh {
+    const fallback = this.manifest?.fallback ?? {
+      type: 'capsule' as const,
+      heightMeters: 2.1,
+      radiusMeters: 0.48,
+    };
+    const mesh = MeshBuilder.CreateCapsule(
+      `participant-${participant.participantId}`,
+      { height: fallback.heightMeters, radius: fallback.radiusMeters },
+      this.scene,
+    );
+    const material = new StandardMaterial(`material-${participant.participantId}`, this.scene);
+    material.diffuseColor =
+      participant.avatar === 'amber' ? new Color3(1, 0.48, 0.08) : new Color3(0.05, 0.75, 1);
+    mesh.material = material;
+    this.fallbackMeshes.set(participant.participantId, mesh);
+    return mesh;
+  }
+
+  private ensureFighter(participant: RenderParticipant): void {
+    const cache = this.assetCache;
+    const manifest = this.manifest;
+    if (
+      cache === undefined ||
+      manifest === undefined ||
+      this.fighters.has(participant.participantId) ||
+      this.pendingFighters.has(participant.participantId) ||
+      this.failedFighters.has(participant.participantId)
+    ) {
+      return;
+    }
+    this.pendingFighters.add(participant.participantId);
+    void cache.instantiate(manifest.glb.url, participant.avatar).then((result) => {
+      this.pendingFighters.delete(participant.participantId);
+      if (result.status === 'fallback') {
+        if (result.error.kind !== 'disposed') {
+          this.failedFighters.add(participant.participantId);
+          this.assetStatus = 'fallback';
+          this.assetError = `${result.error.message} Capsule fallback is active.`;
+        }
+        return;
       }
+      if (this.disposed || !this.stateProvider().has(participant.participantId)) {
+        cache.release(result.instance);
+        return;
+      }
+      try {
+        const anchor = new TransformNode(`fighter-${participant.participantId}`, this.scene);
+        for (const root of result.instance.entries.rootNodes) root.parent = anchor;
+        const controller = new FighterAnimationController(
+          result.instance.entries.animationGroups,
+          manifest.clips,
+        );
+        this.fighters.set(participant.participantId, {
+          anchor,
+          instance: result.instance,
+          controller,
+        });
+        this.fallbackMeshes.get(participant.participantId)?.setEnabled(false);
+        this.assetStatus = 'ready';
+        this.assetError = undefined;
+        this.assetReadyMs ??= performance.now() - this.assetLoadStartedAt;
+      } catch {
+        cache.release(result.instance);
+        this.failedFighters.add(participant.participantId);
+        this.assetStatus = 'fallback';
+        this.assetError = 'Fighter animation inventory is invalid; capsule fallback is active.';
+      }
+    });
+  }
+
+  private removeAbsentParticipants(participants: ReadonlyMap<string, RenderParticipant>): void {
+    for (const [participantId, mesh] of this.fallbackMeshes) {
+      if (participants.has(participantId)) continue;
+      mesh.dispose();
+      this.fallbackMeshes.delete(participantId);
+      this.failedFighters.delete(participantId);
+      const fighter = this.fighters.get(participantId);
+      if (fighter !== undefined) {
+        fighter.controller.dispose();
+        this.assetCache?.release(fighter.instance);
+        fighter.anchor.dispose();
+        this.fighters.delete(participantId);
+      }
+    }
+  }
+
+  private render(): void {
+    const now = performance.now();
+    const deltaSeconds = Math.max(0, Math.min((now - this.lastFrameAt) / 1_000, 0.1));
+    this.lastFrameAt = now;
+    const participants = this.stateProvider();
+    this.removeAbsentParticipants(participants);
+    for (const [participantId, participant] of participants) {
+      const mesh = this.fallbackMeshes.get(participantId) ?? this.createFallback(participant);
       mesh.position.set(participant.position.x, 1.05, participant.position.z);
       mesh.rotation.y = Math.atan2(participant.facing.x, participant.facing.z);
       mesh.rotation.z = participant.action.type === 'knocked_out' ? 1.18 : 0;
@@ -156,16 +340,13 @@ export class PrimitiveScene {
                   ? new Color3(0.5, 0.04, 0.02)
                   : new Color3(0.015, 0.02, 0.025);
       }
-      if (participant.action.type === 'attacking') {
-        mesh.scaling.set(1.12, 0.94, 1.12);
-      } else if (participant.action.type === 'blocking') {
-        mesh.scaling.set(0.9, 1.05, 0.9);
-      } else if (participant.action.type === 'guard_break') {
-        mesh.scaling.set(1.08, 1.08, 1.08);
-      } else if (participant.action.type === 'knocked_out') {
-        mesh.scaling.set(1, 0.72, 1);
-      } else {
-        mesh.scaling.set(1, 1, 1);
+      this.ensureFighter(participant);
+      const fighter = this.fighters.get(participantId);
+      if (fighter !== undefined) {
+        fighter.anchor.position.set(participant.position.x, 0, participant.position.z);
+        fighter.anchor.rotation.y = Math.atan2(participant.facing.x, participant.facing.z);
+        fighter.controller.apply(participant);
+        fighter.controller.update(deltaSeconds);
       }
     }
 
