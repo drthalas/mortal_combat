@@ -28,6 +28,8 @@ The specification and GDD can proceed because every remaining gap is isolated as
 
 **Recommended**: Accept as `Proposed for playtest`, not Frozen balance. The model is concrete enough for architecture and tests while remaining tunable from evidence.
 
+**MK-005 evidence**: The narrow light/heavy/block slice uses Guard pressure `10/24`, no in-round Guard recovery, and a `750 ms` minimal guard break. Those values passed the physical vertical-slice scenario but do not resolve the broader Guard/Energy economy or replace the GDD proposal.
+
 **Impact**: Combat-state model, HUD, deterministic tests, action availability, and balance instrumentation.
 
 ### OQ-003 — Residual exact-tie resolution — Partially resolved
@@ -37,6 +39,8 @@ The specification and GDD can proceed because every remaining gap is isolated as
 **Question**: Should the short extension be 15 seconds, and if it is still tied, should the round be recorded as a draw and replayed without awarding a point?
 
 **Recommended**: Yes, subject to playtest. It supports short matches and gives deterministic resolution without making timeouts the dominant strategy.
+
+**MK-005 evidence**: The exact proposed `15 s → replay if still tied` rule is implemented and covered deterministically as a temporary slice rule. Owner acceptance for the complete product remains open.
 
 **Impact**: Match state, UI, test cases, disconnect handling, and target match duration.
 
@@ -58,6 +62,8 @@ The specification and GDD can proceed because every remaining gap is isolated as
 
 **Suggested starting point**: Current stable Chrome and Edge on Windows 11, current stable Chrome and Safari on the two latest macOS releases, 1080p, 16 GB RAM, a mainstream 2021-or-newer integrated or entry discrete GPU, and stable broadband supporting up to 100 ms RTT and 2% packet loss.
 
+**MK-005 evidence**: The primitive slice sustained 60 FPS on Mac Mini Chrome 150/WebGPU and physical Windows 10 Enterprise LTSC Edge 150/WebGL2. This is useful feasibility evidence, not a final supported-device floor.
+
 **Impact**: Engine feasibility, visual budgets, input support, performance acceptance, and graceful degradation.
 
 ## P1 — Before Combat and Content Implementation
@@ -67,6 +73,8 @@ The specification and GDD can proceed because every remaining gap is isolated as
 **Question**: Does Owner accept the proposed keyboard/mouse and standard dual-stick gamepad action map in the GDD, including rebindability and input-device switching?
 
 **Recommended**: Accept it as the initial usability-test map, with all bindings configurable later.
+
+**MK-005 evidence**: WASD plus primary-pointer light, secondary-pointer heavy and Left Shift block completed the physical slice. Gamepad, remapping and the remaining actions were not evaluated, so the question remains open.
 
 **Impact**: Control scheme, tutorials, UI prompts, accessibility, and test scenarios.
 

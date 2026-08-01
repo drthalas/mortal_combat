@@ -10,6 +10,6 @@
 - `architecture.md` — выбранная Technical Architecture и ссылки на детальные контракты
 - `context-map.md` — карта контекста для экономной работы ИИ-агента
 - `development-workflow.md` — канонический workflow разработки
-- `decisions/` — ADR: workflow, browser runtime, network model и Railway topology
+- `decisions/` — ADR: workflow, browser runtime, network model, Railway topology и MK-005 locomotion/combat authority
 - `implementation-log.md` — журнал значимых изменений
 - `../specs/` — спецификации фич

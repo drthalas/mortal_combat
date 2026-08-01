@@ -2,6 +2,7 @@ import {
   PROTOCOL_VERSION,
   decodeServerMessage,
   encodeMessage,
+  type CombatCommandMessage,
   type InputMessage,
   type ServerMessage,
 } from '@mk/protocol';
@@ -13,6 +14,12 @@ export interface NetworkObserver {
   onStatus(status: ConnectionStatus): void;
   onLatency(rttMs: number): void;
   onClockOffset(offsetMs: number): void;
+}
+
+export function updateGameplayReady(current: boolean, messageType: ServerMessage['type']): boolean {
+  if (messageType === 'slice_started') return true;
+  if (messageType === 'room_closed') return false;
+  return current;
 }
 
 const CLAIM_KEY = 'mk004.reconnect-claim';
@@ -50,6 +57,10 @@ export class NetworkClient {
     return this._rttMs;
   }
 
+  public get gameplayAvailable(): boolean {
+    return this.gameplayReady && this.socket?.readyState === WebSocket.OPEN;
+  }
+
   public connect(displayName: string): void {
     this.displayName = displayName;
     this.stopped = false;
@@ -81,12 +92,23 @@ export class NetworkClient {
   }
 
   public leaveRoom(): void {
+    this.gameplayReady = false;
     this.send('leave_room', {});
   }
 
   public sendInput(payload: InputMessage['payload']): void {
     if (!this.gameplayReady) return;
     this.send('input', payload, false);
+  }
+
+  public sendCombat(payload: CombatCommandMessage['payload']): void {
+    if (!this.gameplayReady) return;
+    this.send('combat_command', payload, false);
+  }
+
+  public requestRematch(): void {
+    if (!this.gameplayReady) return;
+    this.send('request_rematch', {});
   }
 
   private open(reconnectClaim?: string): void {
@@ -116,14 +138,11 @@ export class NetworkClient {
     socket.addEventListener('message', (event) => {
       try {
         const message = decodeServerMessage(String(event.data));
+        this.gameplayReady = updateGameplayReady(this.gameplayReady, message.type);
         if (message.type === 'welcome') {
           sessionStorage.setItem(CLAIM_KEY, message.payload.reconnectClaim);
           this.setStatus('connected');
           this.startPing();
-        } else if (message.type === 'slice_started') {
-          this.gameplayReady = true;
-        } else if (message.type === 'room_closed') {
-          this.gameplayReady = false;
         } else if (message.type === 'pong') {
           const receivedAt = Date.now();
           this._rttMs = Math.max(0, receivedAt - message.payload.clientTime);
@@ -172,7 +191,15 @@ export class NetworkClient {
   }
 
   private send<
-    T extends 'list_rooms' | 'create_room' | 'join_room' | 'input' | 'ping' | 'leave_room',
+    T extends
+      | 'list_rooms'
+      | 'create_room'
+      | 'join_room'
+      | 'input'
+      | 'combat_command'
+      | 'request_rematch'
+      | 'ping'
+      | 'leave_room',
   >(
     type: T,
     payload: Extract<Parameters<typeof encodeMessage>[0], { type: T }>['payload'],

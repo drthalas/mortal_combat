@@ -304,3 +304,17 @@ As a future team-mode player, I can participate in 2×2 and later 3×3 matches w
 ## Open Questions
 
 The complete Owner decision queue is maintained in `open-questions.md`. Open Questions are not Accepted requirements until Owner records a decision in Linear and the living documents are updated.
+
+## MK-005 Implementation Extension
+
+ALE-339 implements and verifies a narrow playable subset without changing the 80 canonical product requirements:
+
+| Product area    | MK-005 evidence-backed state                                                                                                                         | Deliberately still deferred                                                                |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Guest/discovery | Temporary-name create/find/join, public waiting room, started-room rejection and lobby return work on two physical clients                           | Fighter selection and ready check                                                          |
+| Controls        | Camera-relative WASD, stable backward/strafe, bounded acceleration/turning, prediction/reconciliation and remote shortest-arc interpolation verified | Gamepad, sprint, dodge and knockdown                                                       |
+| Combat          | Server-authoritative light/heavy frontal arcs, block, Health/Guard, KO and unique ordered events                                                     | Remaining geometries, combos, throws, specials, Energy, parry, breaker, super and finisher |
+| Match           | Waiting arena, countdown/FIGHT, 90-second timer, temporary sudden death/replay rule, first-to-two, rematch and return implemented                    | Final lobby/content journey and deployed internet proof                                    |
+| UI/evidence     | Original primitive fighting shell; 60 FPS Mac/Windows; 59.98/19.99 Hz; reconnect/idempotence; 104.74 ms application-frame KO-round evidence        | Final fighters/arena, complete accessibility/input matrix and Railway                      |
+
+Detailed scope, deviations and machine evidence are in [`specs/004-playable-combat`](../004-playable-combat/) and [`tests/evidence/mk005-2026-07-31.json`](../../tests/evidence/mk005-2026-07-31.json). Values validated for `mk005-v1` remain slice-level tuning unless Owner separately freezes them for the complete product.

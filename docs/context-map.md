@@ -58,16 +58,27 @@
 - `specs/003-primitive-network-slice/test-report.md` — automated и physical two-client evidence
 - `tests/evidence/` — безопасная machine-readable evidence schema/record/harness
 
-## Реализованные зоны primitive slice
+### Активная спецификация playable combat slice
 
-В MK-004 созданы только минимальные runtime-зоны primitive two-client slice:
+- `specs/004-playable-combat/spec.md` — controls, waiting flow, combat и acceptance MK-005
+- `specs/004-playable-combat/plan.md` — реализованный technical plan
+- `specs/004-playable-combat/tasks.md` — implementation, review и publication gates
+- `specs/004-playable-combat/controls-tuning.md` — root cause и подтверждённые tuning values
+- `specs/004-playable-combat/network-evidence.md` — physical и controlled-impairment evidence
+- `specs/004-playable-combat/test-report.md` — automated/physical итог фазы
+- `specs/004-playable-combat/traceability.md` — требования → код → evidence
+- `specs/004-playable-combat/known-limitations.md` — явные ограничения вертикального slice
 
-- Web/UI/scene/input/replica: `apps/web/`
-- Authoritative HTTP/WSS/session/lobby/match: `apps/game-server/`
-- Engine-independent simulation: `packages/game-core/`
-- Wire schemas/codecs: `packages/protocol/`
-- Runtime/network/arena tuning data без fighter content: `packages/game-config/`
+## Реализованные зоны MK-004/MK-005
+
+MK-004 создал минимальные runtime-зоны primitive two-client slice; MK-005 развивает те же границы без смены стека:
+
+- Web/fighting UI/scene/input/replica: `apps/web/`
+- Authoritative HTTP/WSS/session/lobby/match/combat: `apps/game-server/`
+- Engine-independent locomotion/combat geometry: `packages/game-core/`
+- Versioned wire schemas/codecs: `packages/protocol/`
+- Runtime/network/arena/basic-combat tuning data без fighter content: `packages/game-config/`
 - Observability/evidence types: `packages/observability/`
 - Contract/integration/e2e/network/performance evidence: `tests/`
 
-Combat, fighter/arena content, persistence и Railway deployment по-прежнему не реализованы. Наличие этих путей не означает deployed architecture.
+Реализован только минимальный light/heavy/block 1×1 loop. Fighter kits/models, special moves, Energy, combos, final arena/content, persistence и Railway deployment по-прежнему не реализованы. Наличие runtime-путей не означает deployed architecture.

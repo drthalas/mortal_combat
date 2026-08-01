@@ -102,10 +102,11 @@ export class PrimitiveScene {
   }
 
   public movementBasis(): { forward: { x: number; z: number }; right: { x: number; z: number } } {
-    const forward = {
-      x: Math.sin(this.camera.rotation.y),
-      z: Math.cos(this.camera.rotation.y),
-    };
+    const local = this.stateProvider().get(this.localParticipantId);
+    const forward =
+      local === undefined
+        ? { x: Math.sin(this.camera.rotation.y), z: Math.cos(this.camera.rotation.y) }
+        : { x: local.facing.x, z: local.facing.z };
     return { forward, right: { x: forward.z, z: -forward.x } };
   }
 
@@ -139,6 +140,33 @@ export class PrimitiveScene {
       }
       mesh.position.set(participant.position.x, 1.05, participant.position.z);
       mesh.rotation.y = Math.atan2(participant.facing.x, participant.facing.z);
+      mesh.rotation.z = participant.action.type === 'knocked_out' ? 1.18 : 0;
+      const material = mesh.material;
+      if (material instanceof StandardMaterial) {
+        material.emissiveColor =
+          participant.connection === 'reconnecting'
+            ? new Color3(0.45, 0.04, 0.03)
+            : participant.action.type === 'attacking'
+              ? participant.avatar === 'amber'
+                ? new Color3(0.45, 0.12, 0.01)
+                : new Color3(0.01, 0.25, 0.42)
+              : participant.action.type === 'blocking'
+                ? new Color3(0.02, 0.22, 0.3)
+                : participant.action.type === 'guard_break'
+                  ? new Color3(0.5, 0.04, 0.02)
+                  : new Color3(0.015, 0.02, 0.025);
+      }
+      if (participant.action.type === 'attacking') {
+        mesh.scaling.set(1.12, 0.94, 1.12);
+      } else if (participant.action.type === 'blocking') {
+        mesh.scaling.set(0.9, 1.05, 0.9);
+      } else if (participant.action.type === 'guard_break') {
+        mesh.scaling.set(1.08, 1.08, 1.08);
+      } else if (participant.action.type === 'knocked_out') {
+        mesh.scaling.set(1, 0.72, 1);
+      } else {
+        mesh.scaling.set(1, 1, 1);
+      }
     }
 
     const local = participants.get(this.localParticipantId);

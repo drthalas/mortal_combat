@@ -27,4 +27,4 @@
 | TT-020         | Partially passed for origin/schema/size/rate/replay/redaction scope      |
 | TT-023         | Passed for the primitive slice on physical Mac Mini + Windows laptop     |
 
-Combat, full-match, controlled impairment, load, gamepad, content/assets, Railway, and future participant-shape evidence remains unimplemented and unchanged.
+At the MK-004 publication boundary, combat, full-match, controlled impairment, load, gamepad, content/assets, Railway, and future participant-shape evidence remained unimplemented. MK-005 subsequently advances only controls, basic combat/full-match and application-frame impairment evidence; see `specs/004-playable-combat/traceability.md`. Load, gamepad, final content/assets, Railway and future participant-shape evidence remain unimplemented.

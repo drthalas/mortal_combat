@@ -36,15 +36,9 @@ describe('authoritative replication', () => {
 
     first.send({ v: PROTOCOL_VERSION, type: 'create_room', payload: {} });
     const room = (await first.next('room_joined')).payload.room;
-    second.send({
-      v: PROTOCOL_VERSION,
-      type: 'join_room',
-      payload: { roomId: room.roomId },
-    });
-    const startedFirst = await first.next('slice_started');
-    await second.next('slice_started');
-    const participantId = startedFirst.payload.participantId;
-    const initialX = startedFirst.payload.snapshot.participants.find(
+    const waitingFirst = await first.next('slice_started');
+    const participantId = waitingFirst.payload.participantId;
+    const initialX = waitingFirst.payload.snapshot.participants.find(
       (participant) => participant.participantId === participantId,
     )!.position.x;
 
@@ -58,13 +52,62 @@ describe('authoritative replication', () => {
     const moved = await first.next('snapshot', (message) =>
       message.payload.participants.some(
         (participant) =>
-          participant.participantId === participantId && participant.lastProcessedInput === 1,
+          participant.participantId === participantId &&
+          participant.lastProcessedInput === 1 &&
+          participant.position.x > initialX,
       ),
     );
     const movedParticipant = moved.payload.participants.find(
       (participant) => participant.participantId === participantId,
     )!;
     expect(movedParticipant.position.x).toBeGreaterThan(initialX);
+    expect(movedParticipant.velocity.x).toBeGreaterThan(0);
+
+    second.send({
+      v: PROTOCOL_VERSION,
+      type: 'join_room',
+      payload: { roomId: room.roomId },
+    });
+    await first.next('slice_started');
+    await second.next('slice_started');
+    await first.next('snapshot', (message) => message.payload.match.phase === 'fighting', 5_000);
+
+    first.send({
+      v: PROTOCOL_VERSION,
+      type: 'input',
+      payload: {
+        sequence: 2,
+        clientTime: 2,
+        move: { x: 0, z: -1 },
+        facing: { x: 1, z: 0 },
+      },
+    });
+    const backward = await first.next('snapshot', (message) =>
+      message.payload.participants.some(
+        (participant) =>
+          participant.participantId === participantId &&
+          participant.lastProcessedInput === 2 &&
+          participant.velocity.z < 0,
+      ),
+    );
+    const backwardParticipant = backward.payload.participants.find(
+      (participant) => participant.participantId === participantId,
+    )!;
+    const backwardZ = backwardParticipant.position.z;
+    expect(backwardParticipant.facing.x).toBeGreaterThan(0.99);
+    expect(Math.abs(backwardParticipant.facing.z)).toBeLessThan(0.01);
+
+    const continuedBackward = await first.next('snapshot', (message) =>
+      message.payload.participants.some(
+        (participant) =>
+          participant.participantId === participantId && participant.position.z < backwardZ,
+      ),
+    );
+    expect(
+      continuedBackward.payload.participants.find(
+        (participant) => participant.participantId === participantId,
+      )?.velocity.z,
+    ).toBeLessThan(0);
 
     first.send({ v: PROTOCOL_VERSION, type: 'input', payload: input });
     expect((await first.next('error')).payload.code).toBe('STALE_INPUT');
@@ -72,14 +115,19 @@ describe('authoritative replication', () => {
     first.sendRaw({
       v: PROTOCOL_VERSION,
       type: 'input',
-      payload: { ...input, sequence: 2, move: { x: 4, z: 0 } },
+      payload: { ...input, sequence: 3, move: { x: 4, z: 0 } },
     });
     expect((await first.next('error')).payload.code).toBe('INVALID_MESSAGE');
-    const afterInvalid = await first.next('snapshot');
+    const afterInvalid = await first.next('snapshot', (message) =>
+      message.payload.participants.some(
+        (participant) =>
+          participant.participantId === participantId && participant.lastProcessedInput >= 2,
+      ),
+    );
     expect(
       afterInvalid.payload.participants.find(
         (participant) => participant.participantId === participantId,
       )?.lastProcessedInput,
-    ).toBe(1);
+    ).toBe(2);
   });
 });

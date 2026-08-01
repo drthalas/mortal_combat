@@ -146,3 +146,51 @@ TBD
 
 - Review ChatGPT проверяет diff и physical evidence.
 - Только после acceptance: один scoped commit, push, PR/checks/review, merge и main sync.
+
+## 2026-07-31 — Начат playable 1×1 combat slice
+
+### Контекст
+
+ALE-339 / MK-005 начат от merge-коммита MK-004 в отдельной ветке `agent/mk-005-playable-combat` через Full SpecKit `specify → clarify → plan → tasks → implement`.
+
+### Обязательный первый gate
+
+- Найти и устранить root cause резких поворотов, отсутствия плавного движения/поворота, неработающего backward movement и backward jitter из ручного теста Owner.
+- Не скрывать дефект увеличением tolerance или отключением reconciliation.
+- До combat сохранить единое deterministic locomotion-состояние для authority, prediction/replay и shortest-arc interpolation.
+
+### Scope фазы
+
+- Arena waiting flow с движением host до подключения соперника и синхронным `3 → 2 → 1 → FIGHT`.
+- Original fighting-game UI shell на primitive сцене.
+- Server-authoritative light/heavy/block, Health/Guard, KO/таймер, best-of-three, rematch/return.
+- Mac Mini + physical Windows evidence и воспроизводимый 100 ms RTT / 2% application-frame impairment harness.
+
+### Не входит
+
+- Финальные модели/анимации roster, character-specific kits, special moves, Energy, combos, parry/breaker/throws/finishers.
+- Финальная арена, accounts/database/team mode, Railway configuration, deployment, новый стек или несвязанный refactor.
+
+### Реализованный результат
+
+- Root cause camera/facing feedback устранён через стабильный camera-relative world basis на время активной комбинации клавиш и независимые move/facing intents.
+- Authority и prediction используют общий full locomotion state: position, velocity, facing и angular velocity с data-driven acceleration/deceleration и shortest-turn.
+- Второй физический root cause — buffered upstream burst Windows browser — устранён client backpressure на существующем лимите 30 pending inputs; server tolerance и reconciliation не ослаблялись.
+- Host сразу входит в movable waiting arena; join запускает общий reset и `3 → 2 → 1 → FIGHT`.
+- Реализованы server-authoritative light/heavy/block, Health/Guard, KO/timeout/tie replay, best-of-three, result, mutual rematch, lobby return и reconnect-safe event watermark.
+- Fighting shell использует только original CSS/typography и primitive Babylon geometry.
+
+### Physical и network evidence
+
+- Mac Mini Chrome 150/WebGPU + physical Windows Edge 150/WebGL2: 60 FPS на обоих, server `59.982/19.994 Hz`, correction p95 `0.00 m`, rejected messages `0`.
+- Два десятисекундных backward hold: `6.53 m` Mac и `6.00 m` Windows, без direction reversal и tail jitter.
+- Полный матч: blocked light, 12 heavy hits, 2 KO rounds, 1 match result; 35 одинаковых unique events без order/payload/cross-client mismatch.
+- Mutual rematch, reconnect `eventSequence 35 → 35`, lobby return и room cleanup прошли.
+- Seeded application-frame impairment: `104.74 ms` observed RTT, configured `2%` eligible-frame loss; movement/block/hit/KO round/idempotence прошли. Это не raw OS packet shaping.
+
+### Документация и gate
+
+- Создан Full SpecKit/evidence пакет `specs/004-playable-combat`, ADR-0005 и safe machine record.
+- Living spec, GDD, architecture, context map, MK-002/MK-003 traceability и Open Questions синхронизированы без изменения Owner-frozen full-product scope.
+- Final repository gates и полный diff audit пройдены: formatting, lint, strict typecheck, 18 файлов / 61 тест, builds, audit/licenses, JSON/local links, scope/asset, secret/dependency/Railway/excluded-feature scans и `git diff --check`.
+- Commit/push/PR/merge запрещены до отдельного Accepted / Frozen комментария Review ChatGPT по неизменённому diff.

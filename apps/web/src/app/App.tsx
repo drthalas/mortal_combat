@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { RoomSummary, ServerMessage } from '@mk/protocol';
 
 import type { GraphicsPath, PrimitiveScene } from '../game/primitive-scene.js';
+import { basisFromFacing, CameraRelativeInputSampler } from '../input/movement-input.js';
 import { NetworkClient, resolveServerUrl, type ConnectionStatus } from '../net/network-client.js';
 import { ClientReplica } from '../net/replica/client-replica.js';
 
@@ -13,12 +14,15 @@ interface MatchViewProps {
   readonly replica: ClientReplica;
   readonly connectionStatus: ConnectionStatus;
   readonly latency: number;
+  readonly revision: number;
 }
 
-function MatchView({ client, replica, connectionStatus, latency }: MatchViewProps) {
+function MatchView({ client, replica, connectionStatus, latency, revision }: MatchViewProps) {
+  void revision;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<PrimitiveScene | undefined>(undefined);
-  const keys = useRef(new Set<string>());
+  const movementInput = useRef(new CameraRelativeInputSampler());
+  const blockHeld = useRef(false);
   const [graphicsPath, setGraphicsPath] = useState<GraphicsPath>();
   const [graphicsError, setGraphicsError] = useState('');
   const [fps, setFps] = useState(0);
@@ -55,54 +59,80 @@ function MatchView({ client, replica, connectionStatus, latency }: MatchViewProp
   }, [replica]);
 
   useEffect(() => {
+    const canvas = canvasRef.current;
+    const currentMovementBasis = () =>
+      sceneRef.current?.movementBasis() ?? basisFromFacing(replica.localTransform.facing);
     const keyDown = (event: KeyboardEvent): void => {
-      if (
-        [
-          'KeyW',
-          'KeyA',
-          'KeyS',
-          'KeyD',
-          'ArrowUp',
-          'ArrowDown',
-          'ArrowLeft',
-          'ArrowRight',
-        ].includes(event.code)
-      ) {
+      if (event.code === 'ShiftLeft') {
         event.preventDefault();
-        keys.current.add(event.code);
+        if (!blockHeld.current && replica.match.phase === 'fighting') {
+          blockHeld.current = true;
+          client.sendCombat(replica.createCombatCommand('block_start', performance.now()));
+        }
+        return;
+      }
+      if (movementInput.current.press(event.code, currentMovementBasis())) {
+        event.preventDefault();
       }
     };
     const keyUp = (event: KeyboardEvent): void => {
-      keys.current.delete(event.code);
+      if (event.code === 'ShiftLeft' && blockHeld.current) {
+        event.preventDefault();
+        blockHeld.current = false;
+        if (replica.match.phase === 'fighting') {
+          client.sendCombat(replica.createCombatCommand('block_end', performance.now()));
+        }
+        return;
+      }
+      if (movementInput.current.release(event.code, currentMovementBasis())) {
+        event.preventDefault();
+      }
     };
+    const clearKeys = (): void => {
+      if (blockHeld.current && replica.match.phase === 'fighting') {
+        client.sendCombat(replica.createCombatCommand('block_end', performance.now()));
+      }
+      blockHeld.current = false;
+      movementInput.current.clear();
+    };
+    const pointerDown = (event: PointerEvent): void => {
+      if (replica.match.phase !== 'fighting') return;
+      if (event.button === 0) {
+        client.sendCombat(replica.createCombatCommand('light', performance.now()));
+      } else if (event.button === 2) {
+        event.preventDefault();
+        client.sendCombat(replica.createCombatCommand('heavy', performance.now()));
+      }
+    };
+    const preventContextMenu = (event: MouseEvent): void => event.preventDefault();
     window.addEventListener('keydown', keyDown);
     window.addEventListener('keyup', keyUp);
+    window.addEventListener('blur', clearKeys);
+    canvas?.addEventListener('pointerdown', pointerDown);
+    canvas?.addEventListener('contextmenu', preventContextMenu);
 
     const inputIntervalMs = 1_000 / replica.config.tickRate;
     let lastInputAt = 0;
+    let simulationActive = true;
     const sentAt: number[] = [];
     let simulationFrame: number;
     const sampleInput = (now: number): void => {
+      if (!simulationActive) return;
       while (sentAt[0] !== undefined && sentAt[0] <= now - 1_000) sentAt.shift();
       if (now - lastInputAt < inputIntervalMs - 2 || sentAt.length >= replica.config.tickRate) {
         simulationFrame = window.requestAnimationFrame(sampleInput);
         return;
       }
-      const forwardAxis =
-        (keys.current.has('KeyW') || keys.current.has('ArrowUp') ? 1 : 0) -
-        (keys.current.has('KeyS') || keys.current.has('ArrowDown') ? 1 : 0);
-      const rightAxis =
-        (keys.current.has('KeyD') || keys.current.has('ArrowRight') ? 1 : 0) -
-        (keys.current.has('KeyA') || keys.current.has('ArrowLeft') ? 1 : 0);
-      const basis = sceneRef.current?.movementBasis() ?? {
-        forward: { x: 0, z: 1 },
-        right: { x: 1, z: 0 },
-      };
-      const move = {
-        x: basis.forward.x * forwardAxis + basis.right.x * rightAxis,
-        z: basis.forward.z * forwardAxis + basis.right.z * rightAxis,
-      };
-      const facing = move.x === 0 && move.z === 0 ? replica.localTransform.facing : move;
+      const movementAllowed =
+        replica.match.phase === 'waiting' || replica.match.phase === 'fighting';
+      const { move, facing } = movementInput.current.sample(
+        replica.localTransform.facing,
+        movementAllowed,
+      );
+      if (!client.gameplayAvailable || replica.pendingCount >= replica.config.maxPendingInputs) {
+        simulationFrame = window.requestAnimationFrame(sampleInput);
+        return;
+      }
       client.sendInput(replica.predict({ move, facing }, now));
       lastInputAt = now;
       sentAt.push(now);
@@ -112,49 +142,131 @@ function MatchView({ client, replica, connectionStatus, latency }: MatchViewProp
 
     const observations = window.setInterval(() => setFps(sceneRef.current?.fps ?? 0), 250);
     return () => {
+      simulationActive = false;
       window.cancelAnimationFrame(simulationFrame);
       window.clearInterval(observations);
       window.removeEventListener('keydown', keyDown);
       window.removeEventListener('keyup', keyUp);
+      window.removeEventListener('blur', clearKeys);
+      canvas?.removeEventListener('pointerdown', pointerDown);
+      canvas?.removeEventListener('contextmenu', preventContextMenu);
     };
   }, [client, replica]);
 
   const participants = [...replica.renderParticipants(Date.now()).values()];
+  const orderedParticipants = [...participants].sort((left, right) =>
+    left.avatar.localeCompare(right.avatar),
+  );
+  const match = replica.match;
+  const countdown =
+    match.phase === 'countdown' && match.countdownEndsAtTick !== undefined
+      ? Math.max(
+          1,
+          Math.ceil((match.countdownEndsAtTick - replica.serverTick) / replica.config.tickRate),
+        )
+      : undefined;
+  const phaseMessage =
+    match.phase === 'waiting'
+      ? 'Ожидание соперника'
+      : match.phase === 'countdown'
+        ? String(countdown)
+        : match.phase === 'fighting' &&
+            match.fightBannerEndsAtTick !== undefined &&
+            replica.serverTick < match.fightBannerEndsAtTick
+          ? 'FIGHT'
+          : undefined;
+  const roundSeconds =
+    match.phase === 'fighting' && match.roundEndsAtTick !== undefined
+      ? Math.max(
+          0,
+          Math.ceil((match.roundEndsAtTick - replica.serverTick) / replica.config.tickRate),
+        )
+      : 90;
+  const winner = participants.find(
+    (participant) => participant.participantId === match.winnerParticipantId,
+  );
 
   return (
-    <main className="match-shell">
+    <main className="match-shell fighting-shell">
       <canvas ref={canvasRef} className="game-canvas" aria-label="Примитивная 3D-арена" />
-      <section className="match-hud" aria-live="polite">
-        <div>
-          <span className={`status-dot status-${connectionStatus}`} />
-          {connectionStatus === 'connected' ? 'Соединение активно' : 'Переподключение…'}
-        </div>
-        <div>{Math.round(latency)} ms</div>
-        <div>
-          {Math.round(fps)} FPS · {graphicsPath?.toUpperCase() ?? 'GRAPHICS'}
-        </div>
-        <div>
-          Corrections: {replica.correctionCount} · p95 {replica.correctionP95.toFixed(2)} m
+      <section className="duel-hud" aria-live="polite">
+        {orderedParticipants.map((participant, index) => (
+          <article
+            key={participant.participantId}
+            className={`hud-fighter hud-${participant.avatar} ${index === 1 ? 'hud-opponent' : ''}`}
+          >
+            <header className="fighter-label">
+              <div>
+                <small>
+                  {participant.participantId === replica.localParticipantId ? 'YOU' : 'RIVAL'} ·{' '}
+                  {participant.action.type.replace('_', ' ')}
+                </small>
+                <strong>{participant.displayName}</strong>
+              </div>
+              <div
+                className="round-pips"
+                aria-label={`${participant.roundWins} выигранных раундов`}
+              >
+                {[0, 1].map((round) => (
+                  <span key={round} className={round < participant.roundWins ? 'round-won' : ''} />
+                ))}
+              </div>
+            </header>
+            <div
+              className="resource-track health-track"
+              aria-label={`${participant.displayName}: Health ${participant.health}`}
+            >
+              <span style={{ width: `${participant.health}%` }} />
+            </div>
+            <div className="resource-caption">
+              <span>HEALTH</span>
+              <b>{Math.round(participant.health)}</b>
+            </div>
+            <div
+              className="resource-track guard-track"
+              aria-label={`${participant.displayName}: Guard ${participant.guard}`}
+            >
+              <span style={{ width: `${participant.guard}%` }} />
+            </div>
+            <div className="resource-caption">
+              <span>GUARD</span>
+              <b>{Math.round(participant.guard)}</b>
+            </div>
+          </article>
+        ))}
+        <div className="arena-clock">
+          <span>ROUND {match.roundNumber}</span>
+          <strong>{roundSeconds}</strong>
+          <small>{match.suddenDeath ? 'SUDDEN DEATH' : match.phase.replace('_', ' ')}</small>
         </div>
       </section>
-      <section className="participants-panel">
-        {participants.map((participant) => (
-          <div
+      <section className="match-telemetry" aria-label="Состояние соединения">
+        <span>
+          <i className={`status-dot status-${connectionStatus}`} />
+          {connectionStatus === 'connected' ? 'ONLINE' : 'RECONNECTING'}
+        </span>
+        <span>{Math.round(latency)} MS</span>
+        <span>
+          {Math.round(fps)} FPS · {graphicsPath?.toUpperCase() ?? 'GRAPHICS'}
+        </span>
+        <span>
+          CORR {replica.correctionCount} · P95 {replica.correctionP95.toFixed(2)} M
+        </span>
+        {orderedParticipants.map((participant) => (
+          <span
             key={participant.participantId}
-            className={`participant participant-${participant.avatar}`}
+            data-testid={`position-${participant.participantId}`}
           >
-            <strong>{participant.displayName}</strong>
-            <span>
-              {participant.participantId === replica.localParticipantId ? 'Вы' : 'Соперник'}
-            </span>
-            <span data-testid={`position-${participant.participantId}`}>
-              x {participant.position.x.toFixed(2)} · z {participant.position.z.toFixed(2)}
-            </span>
-          </div>
+            {participant.avatar.toUpperCase()} {participant.position.x.toFixed(2)} /{' '}
+            {participant.position.z.toFixed(2)}
+          </span>
         ))}
       </section>
       <section className="match-controls">
-        <p>WASD / стрелки — движение относительно камеры</p>
+        <p>
+          WASD / стрелки — движение · ЛКМ — light · ПКМ — heavy · Left Shift — block ·{' '}
+          {roundSeconds}s
+        </p>
         <div>
           <button type="button" className="secondary" onClick={() => client.forceReconnect()}>
             Проверить переподключение
@@ -164,6 +276,36 @@ function MatchView({ client, replica, connectionStatus, latency }: MatchViewProp
           </button>
         </div>
       </section>
+      {phaseMessage !== undefined && (
+        <section className={`phase-overlay phase-${match.phase}`} aria-live="assertive">
+          <span>{phaseMessage}</span>
+          {match.phase === 'waiting' && <small>Комната открыта · движение доступно</small>}
+        </section>
+      )}
+      {(match.phase === 'round_result' || match.phase === 'match_result') && (
+        <section className="result-overlay" aria-live="assertive">
+          <span className="eyebrow">
+            {match.phase === 'match_result' ? 'MATCH COMPLETE' : `ROUND ${match.roundNumber}`}
+          </span>
+          <h2>
+            {winner === undefined
+              ? match.resultReason === 'double_ko'
+                ? 'DOUBLE KO'
+                : 'ROUND REPLAY'
+              : `${winner.displayName} WINS`}
+          </h2>
+          {match.phase === 'match_result' && (
+            <div>
+              <button type="button" onClick={() => client.requestRematch()}>
+                Реванш
+              </button>
+              <button type="button" className="secondary" onClick={() => client.leaveRoom()}>
+                Вернуться в lobby
+              </button>
+            </div>
+          )}
+        </section>
+      )}
       {graphicsError.length > 0 && <div className="fatal-overlay">{graphicsError}</div>}
     </main>
   );
@@ -177,6 +319,7 @@ export function App() {
   const [status, setStatus] = useState<ConnectionStatus>('idle');
   const [latency, setLatency] = useState(0);
   const [replica, setReplica] = useState<ClientReplica>();
+  const [revision, setRevision] = useState(0);
 
   const client = useMemo(
     () =>
@@ -203,13 +346,18 @@ export function App() {
               setScreen('waiting');
               break;
             case 'slice_started':
-              setReplica(
-                new ClientReplica(
+              setReplica((current) => {
+                if (current?.localParticipantId === message.payload.participantId) {
+                  current.applySnapshot(message.payload.snapshot);
+                  return current;
+                }
+                return new ClientReplica(
                   message.payload.participantId,
                   message.payload.snapshot,
                   message.payload.config,
-                ),
-              );
+                );
+              });
+              setRevision((current) => current + 1);
               setScreen('match');
               setError('');
               break;
@@ -218,6 +366,7 @@ export function App() {
                 current?.applySnapshot(message.payload);
                 return current;
               });
+              setRevision((current) => current + 1);
               break;
             case 'room_closed':
               setReplica(undefined);
@@ -246,7 +395,13 @@ export function App() {
 
   if (screen === 'match' && replica !== undefined) {
     return (
-      <MatchView client={client} replica={replica} connectionStatus={status} latency={latency} />
+      <MatchView
+        client={client}
+        replica={replica}
+        connectionStatus={status}
+        latency={latency}
+        revision={revision}
+      />
     );
   }
 
@@ -261,11 +416,11 @@ export function App() {
   };
 
   return (
-    <main className="app-shell">
+    <main className="app-shell fighting-shell">
       <header className="brand-block">
-        <span className="eyebrow">MK-004 · NETWORK PROOF</span>
+        <span className="eyebrow">MK-005 · PLAYABLE COMBAT</span>
         <h1>Mortal Combat</h1>
-        <p>Primitive two-client arena slice</p>
+        <p>Primitive Arena // Authoritative Duel Protocol</p>
       </header>
 
       {screen === 'entry' && (

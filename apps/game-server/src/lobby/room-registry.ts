@@ -1,6 +1,14 @@
 import { randomUUID } from 'node:crypto';
 
-import type { ParticipantSnapshot, RoomDetail, RoomSummary } from '@mk/protocol';
+import type {
+  CombatCommandMessage,
+  CombatEvent,
+  MatchSnapshot,
+  ParticipantAction,
+  ParticipantSnapshot,
+  RoomDetail,
+  RoomSummary,
+} from '@mk/protocol';
 
 export interface SessionIdentity {
   readonly sessionId: string;
@@ -14,21 +22,54 @@ export interface QueuedInput {
   readonly facing: { readonly x: number; readonly z: number };
 }
 
+export type QueuedCombatCommand = CombatCommandMessage['payload'];
+
 export interface MutableParticipant {
   readonly participantId: string;
   readonly sessionId: string;
   readonly displayName: string;
   readonly avatar: 'amber' | 'cyan';
   position: { x: number; z: number };
+  velocity: { x: number; z: number };
   facing: { x: number; z: number };
+  angularVelocity: number;
   connection: 'connected' | 'reconnecting';
   lastProcessedInput: number;
   lastEnqueuedInput: number;
+  movementIntent: Pick<QueuedInput, 'move' | 'facing'>;
   readonly inputQueue: QueuedInput[];
   inputRateTokens: number;
   inputRateUpdatedAt: number;
   acceptedInputs: number;
   rejectedInputs: number;
+  lastProcessedCombatCommand: number;
+  lastEnqueuedCombatCommand: number;
+  readonly combatQueue: QueuedCombatCommand[];
+  combatRateTokens: number;
+  combatRateUpdatedAt: number;
+  acceptedCombatCommands: number;
+  rejectedCombatCommands: number;
+  health: number;
+  guard: number;
+  action: ParticipantAction;
+  cooldownUntilTick: number;
+  roundWins: number;
+  rematchRequested: boolean;
+}
+
+export interface MutableMatchState {
+  bestOf: 3;
+  roundNumber: number;
+  phase: MatchSnapshot['phase'];
+  phaseStartedAtTick: number;
+  countdownEndsAtTick?: number;
+  fightBannerEndsAtTick?: number;
+  roundEndsAtTick?: number;
+  suddenDeath: boolean;
+  winnerParticipantId?: string;
+  resultReason?: MatchSnapshot['resultReason'];
+  latestEventSequence: number;
+  readonly recentEvents: CombatEvent[];
 }
 
 export interface MutableRoom {
@@ -41,6 +82,7 @@ export interface MutableRoom {
   readonly createdAt: number;
   updatedAt: number;
   serverTick: number;
+  readonly match: MutableMatchState;
 }
 
 export class RoomError extends Error {
@@ -77,6 +119,15 @@ export class RoomRegistry {
       createdAt: now,
       updatedAt: now,
       serverTick: 0,
+      match: {
+        bestOf: 3,
+        roundNumber: 1,
+        phase: 'waiting',
+        phaseStartedAtTick: 0,
+        suddenDeath: false,
+        latestEventSequence: 0,
+        recentEvents: [],
+      },
     };
     this.rooms.set(room.roomId, room);
     return { room, participant };
@@ -132,6 +183,10 @@ export class RoomRegistry {
     return [...this.rooms.values()].filter((room) => room.status === 'active');
   }
 
+  public playableRooms(): MutableRoom[] {
+    return [...this.rooms.values()].filter((room) => room.status !== 'closed');
+  }
+
   public findBySession(
     sessionId: string,
   ): { room: MutableRoom; participant: MutableParticipant } | undefined {
@@ -183,10 +238,63 @@ export class RoomRegistry {
       displayName: participant.displayName,
       avatar: participant.avatar,
       position: { ...participant.position },
+      velocity: { ...participant.velocity },
       facing: { ...participant.facing },
+      angularVelocity: participant.angularVelocity,
       connection: participant.connection,
       lastProcessedInput: participant.lastProcessedInput,
+      lastProcessedCombatCommand: participant.lastProcessedCombatCommand,
+      health: participant.health,
+      guard: participant.guard,
+      action: { ...participant.action },
+      cooldownUntilTick: participant.cooldownUntilTick,
+      roundWins: participant.roundWins,
+      rematchRequested: participant.rematchRequested,
     };
+  }
+
+  public snapshotMatch(room: MutableRoom): MatchSnapshot {
+    return {
+      bestOf: room.match.bestOf,
+      roundNumber: room.match.roundNumber,
+      phase: room.match.phase,
+      phaseStartedAtTick: room.match.phaseStartedAtTick,
+      ...(room.match.countdownEndsAtTick === undefined
+        ? {}
+        : { countdownEndsAtTick: room.match.countdownEndsAtTick }),
+      ...(room.match.fightBannerEndsAtTick === undefined
+        ? {}
+        : { fightBannerEndsAtTick: room.match.fightBannerEndsAtTick }),
+      ...(room.match.roundEndsAtTick === undefined
+        ? {}
+        : { roundEndsAtTick: room.match.roundEndsAtTick }),
+      suddenDeath: room.match.suddenDeath,
+      ...(room.match.winnerParticipantId === undefined
+        ? {}
+        : { winnerParticipantId: room.match.winnerParticipantId }),
+      ...(room.match.resultReason === undefined ? {} : { resultReason: room.match.resultReason }),
+      latestEventSequence: room.match.latestEventSequence,
+      recentEvents: room.match.recentEvents.map((event) => ({ ...event })),
+    };
+  }
+
+  public resetForRound(room: MutableRoom, resetScore = false): void {
+    room.participants.forEach((participant, index) => {
+      const facing = { x: index === 0 ? 1 : -1, z: 0 };
+      participant.position = { x: index === 0 ? -2 : 2, z: 0 };
+      participant.velocity = { x: 0, z: 0 };
+      participant.facing = facing;
+      participant.angularVelocity = 0;
+      participant.movementIntent = { move: { x: 0, z: 0 }, facing: { ...facing } };
+      participant.inputQueue.length = 0;
+      participant.combatQueue.length = 0;
+      participant.health = 100;
+      participant.guard = 100;
+      participant.action = { type: 'idle' };
+      participant.cooldownUntilTick = 0;
+      participant.rematchRequested = false;
+      if (resetScore) participant.roundWins = 0;
+    });
   }
 
   public count(): number {
@@ -194,21 +302,38 @@ export class RoomRegistry {
   }
 
   private createParticipant(identity: SessionIdentity, slot: 0 | 1): MutableParticipant {
+    const facing = { x: slot === 0 ? 1 : -1, z: 0 };
     return {
       participantId: randomUUID(),
       sessionId: identity.sessionId,
       displayName: identity.displayName,
       avatar: slot === 0 ? 'amber' : 'cyan',
       position: { x: slot === 0 ? -2 : 2, z: 0 },
-      facing: { x: slot === 0 ? 1 : -1, z: 0 },
+      velocity: { x: 0, z: 0 },
+      facing,
+      angularVelocity: 0,
       connection: 'connected',
       lastProcessedInput: 0,
       lastEnqueuedInput: 0,
+      movementIntent: { move: { x: 0, z: 0 }, facing: { ...facing } },
       inputQueue: [],
       inputRateTokens: 0,
       inputRateUpdatedAt: 0,
       acceptedInputs: 0,
       rejectedInputs: 0,
+      lastProcessedCombatCommand: 0,
+      lastEnqueuedCombatCommand: 0,
+      combatQueue: [],
+      combatRateTokens: 0,
+      combatRateUpdatedAt: 0,
+      acceptedCombatCommands: 0,
+      rejectedCombatCommands: 0,
+      health: 100,
+      guard: 100,
+      action: { type: 'idle' },
+      cooldownUntilTick: 0,
+      roundWins: 0,
+      rematchRequested: false,
     };
   }
 }

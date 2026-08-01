@@ -23,16 +23,75 @@ export interface EvidenceMetrics {
   readonly maxTickDurationMs?: number;
   readonly startupMs?: number;
   readonly observationMs?: number;
+  readonly uniqueCombatEvents?: number;
+  readonly eventOrderViolations?: number;
+  readonly crossClientEventMismatches?: number;
+  readonly backwardTravelM?: number;
+  readonly backwardTailJitterM?: number;
+}
+
+export interface ControlsEvidence {
+  readonly backwardHoldMs: number;
+  readonly dominantAxis: 'x' | 'z';
+  readonly travelDistanceM: number;
+  readonly directionReversals: number;
+  readonly tailJitterRangeM: number;
+  readonly remoteMaxDeltaM: number;
+  readonly reconciliationEnabled: boolean;
+  readonly result: 'pass' | 'fail' | 'blocked';
+}
+
+export interface CombatEvidence {
+  readonly blockedHealthDamage: number;
+  readonly blockedGuardDamage: number;
+  readonly roundsWon: number;
+  readonly uniqueEvents: number;
+  readonly matchEndedEvents: number;
+  readonly eventOrderViolations: number;
+  readonly crossClientEventMismatches: number;
+  readonly result: 'pass' | 'fail' | 'blocked';
+}
+
+export interface PhaseEvidence {
+  readonly seen: readonly (
+    'waiting' | 'countdown' | 'fighting' | 'round_result' | 'match_result'
+  )[];
+  readonly fightBannerSeen: boolean;
+  readonly mutualRematchStarted: boolean;
+}
+
+export interface ReconnectEvidence {
+  readonly resumed: boolean;
+  readonly eventSequenceBefore: number;
+  readonly eventSequenceAfter: number;
+  readonly duplicateEffectObserved: boolean;
+}
+
+export interface ImpairmentEvidence {
+  readonly seed: number;
+  readonly oneWayDelayMs: number;
+  readonly configuredLossRate: number;
+  readonly observedRttMs: number;
+  readonly clientToServerEligibleFrames: number;
+  readonly clientToServerDroppedFrames: number;
+  readonly serverToClientEligibleFrames: number;
+  readonly serverToClientDroppedFrames: number;
+  readonly result: 'pass' | 'fail' | 'blocked';
 }
 
 export interface EvidenceRecord {
-  readonly feature: 'MK-004';
+  readonly feature: 'MK-004' | 'MK-005';
   readonly build: string;
   readonly protocolVersion: number;
   readonly configIdentity: string;
   readonly environment: readonly EvidenceEnvironment[];
   readonly scenario: readonly string[];
   readonly metrics: EvidenceMetrics;
+  readonly controls?: ControlsEvidence;
+  readonly combat?: CombatEvidence;
+  readonly phases?: PhaseEvidence;
+  readonly reconnect?: ReconnectEvidence;
+  readonly impairment?: ImpairmentEvidence;
   readonly result: 'pass' | 'fail' | 'blocked';
   readonly deviations: readonly string[];
   readonly recordedAt: string;

@@ -2,18 +2,20 @@ import {
   interpolateTransform,
   stepParticipant,
   type MovementIntent,
+  type ParticipantMotionState,
   type ParticipantTransform,
 } from '@mk/game-core';
-import type { InputMessage, ParticipantSnapshot, WorldSnapshot } from '@mk/protocol';
+import type {
+  CombatCommandMessage,
+  CombatEvent,
+  InputMessage,
+  MatchSnapshot,
+  ParticipantSnapshot,
+  SliceConfig,
+  WorldSnapshot,
+} from '@mk/protocol';
 
-export interface ReplicaConfig {
-  readonly tickRate: number;
-  readonly snapshotRate: number;
-  readonly interpolationMs: number;
-  readonly moveSpeed: number;
-  readonly arenaHalfWidth: number;
-  readonly arenaHalfDepth: number;
-}
+export type ReplicaConfig = SliceConfig;
 
 interface PendingInput {
   readonly sequence: number;
@@ -26,19 +28,28 @@ interface RemoteFrame {
   readonly participant: ParticipantSnapshot;
 }
 
-export interface RenderParticipant extends ParticipantTransform {
+export interface RenderParticipant extends ParticipantMotionState {
   readonly participantId: string;
   readonly displayName: string;
   readonly avatar: 'amber' | 'cyan';
   readonly connection: 'connected' | 'reconnecting';
+  readonly health: number;
+  readonly guard: number;
+  readonly action: ParticipantSnapshot['action'];
+  readonly roundWins: number;
+  readonly rematchRequested: boolean;
 }
 
 export class ClientReplica {
   private sequence = 0;
+  private combatSequence = 0;
   private pending: PendingInput[] = [];
   private readonly remoteFrames = new Map<string, RemoteFrame[]>();
   private readonly metadata = new Map<string, ParticipantSnapshot>();
-  private local: ParticipantTransform;
+  private local: ParticipantMotionState;
+  private currentMatch: MatchSnapshot;
+  private currentServerTick: number;
+  private presentedEventSequence: number;
   private corrections = 0;
   private readonly correctionSamples: number[] = [];
   private clockOffsetMs = 0;
@@ -53,12 +64,33 @@ export class ClientReplica {
     );
     if (local === undefined) throw new Error('Initial snapshot does not contain local participant');
     this.sequence = local.lastProcessedInput;
-    this.local = { position: { ...local.position }, facing: { ...local.facing } };
+    this.combatSequence = local.lastProcessedCombatCommand;
+    this.local = {
+      position: { ...local.position },
+      velocity: { ...local.velocity },
+      facing: { ...local.facing },
+      angularVelocity: local.angularVelocity,
+    };
+    this.currentMatch = initial.match;
+    this.currentServerTick = initial.serverTick;
+    this.presentedEventSequence = initial.match.latestEventSequence;
     this.remember(initial);
   }
 
   public get localTransform(): ParticipantTransform {
+    return { position: this.local.position, facing: this.local.facing };
+  }
+
+  public get localMotion(): ParticipantMotionState {
     return this.local;
+  }
+
+  public get match(): MatchSnapshot {
+    return this.currentMatch;
+  }
+
+  public get serverTick(): number {
+    return this.currentServerTick;
   }
 
   public get pendingCount(): number {
@@ -96,20 +128,40 @@ export class ClientReplica {
     };
   }
 
-  public applySnapshot(snapshot: WorldSnapshot): void {
+  public createCombatCommand(
+    action: CombatCommandMessage['payload']['action'],
+    clientTime = performance.now(),
+  ): CombatCommandMessage['payload'] {
+    this.combatSequence += 1;
+    return { sequence: this.combatSequence, clientTime, action };
+  }
+
+  public applySnapshot(snapshot: WorldSnapshot): CombatEvent[] {
+    const lifecycleReset =
+      snapshot.match.phase === 'countdown' && this.currentMatch.phase !== 'countdown';
+    const newEvents = snapshot.match.recentEvents
+      .filter((event) => event.eventSequence > this.presentedEventSequence)
+      .sort((left, right) => left.eventSequence - right.eventSequence);
+    if (newEvents.length > 0) {
+      this.presentedEventSequence = newEvents.at(-1)!.eventSequence;
+    }
     this.remember(snapshot);
+    this.currentMatch = snapshot.match;
+    this.currentServerTick = snapshot.serverTick;
     const authoritative = snapshot.participants.find(
       (participant) => participant.participantId === this.localParticipantId,
     );
-    if (authoritative === undefined) return;
+    if (authoritative === undefined) return newEvents;
 
     const before = this.local;
-    this.pending = this.pending.filter(
-      (input) => input.sequence > authoritative.lastProcessedInput,
-    );
+    this.pending = lifecycleReset
+      ? []
+      : this.pending.filter((input) => input.sequence > authoritative.lastProcessedInput);
     this.local = {
       position: { ...authoritative.position },
+      velocity: { ...authoritative.velocity },
       facing: { ...authoritative.facing },
+      angularVelocity: authoritative.angularVelocity,
     };
     for (const pending of this.pending) {
       this.local = this.step(this.local, pending.intent);
@@ -118,27 +170,19 @@ export class ClientReplica {
       before.position.x - this.local.position.x,
       before.position.z - this.local.position.z,
     );
-    if (correction > 1e-6) {
+    if (!lifecycleReset) {
       this.correctionSamples.push(correction);
       if (this.correctionSamples.length > 512) this.correctionSamples.shift();
+      if (correction > 0.05) this.corrections += 1;
     }
-    if (correction > 0.05) {
-      this.corrections += 1;
-    }
+    return newEvents;
   }
 
   public renderParticipants(clientTime = Date.now()): Map<string, RenderParticipant> {
     const rendered = new Map<string, RenderParticipant>();
     const localMetadata = this.metadata.get(this.localParticipantId);
     if (localMetadata !== undefined) {
-      rendered.set(this.localParticipantId, {
-        participantId: localMetadata.participantId,
-        displayName: localMetadata.displayName,
-        avatar: localMetadata.avatar,
-        connection: localMetadata.connection,
-        position: { ...this.local.position },
-        facing: { ...this.local.facing },
-      });
+      rendered.set(this.localParticipantId, this.renderParticipant(localMetadata, this.local));
     }
 
     const targetServerTime = clientTime + this.clockOffsetMs - this.config.interpolationMs;
@@ -148,12 +192,14 @@ export class ClientReplica {
       if (metadata === undefined) continue;
       const afterIndex = frames.findIndex((frame) => frame.serverTime >= targetServerTime);
       let transform: ParticipantTransform;
+      let motionMetadata: ParticipantSnapshot;
       if (afterIndex <= 0) {
         const frame = frames[Math.max(0, afterIndex)] ?? frames[0]!;
         transform = {
           position: { ...frame.participant.position },
           facing: { ...frame.participant.facing },
         };
+        motionMetadata = frame.participant;
       } else {
         const before = frames[afterIndex - 1]!;
         const after = frames[afterIndex]!;
@@ -163,15 +209,17 @@ export class ClientReplica {
           { position: after.participant.position, facing: after.participant.facing },
           (targetServerTime - before.serverTime) / duration,
         );
+        motionMetadata = after.participant;
       }
-      rendered.set(participantId, {
+      rendered.set(
         participantId,
-        displayName: metadata.displayName,
-        avatar: metadata.avatar,
-        connection: metadata.connection,
-        position: transform.position,
-        facing: transform.facing,
-      });
+        this.renderParticipant(metadata, {
+          position: transform.position,
+          facing: transform.facing,
+          velocity: motionMetadata.velocity,
+          angularVelocity: motionMetadata.angularVelocity,
+        }),
+      );
     }
     return rendered;
   }
@@ -187,12 +235,38 @@ export class ClientReplica {
     }
   }
 
-  private step(current: ParticipantTransform, intent: MovementIntent): ParticipantTransform {
+  private step(current: ParticipantMotionState, intent: MovementIntent): ParticipantMotionState {
     return stepParticipant(current, intent, {
       tickRate: this.config.tickRate,
       moveSpeed: this.config.moveSpeed,
+      acceleration: this.config.acceleration,
+      deceleration: this.config.deceleration,
+      turnSpeed: this.config.turnSpeed,
+      angularAcceleration: this.config.angularAcceleration,
+      angularDeceleration: this.config.angularDeceleration,
       arenaHalfWidth: this.config.arenaHalfWidth,
       arenaHalfDepth: this.config.arenaHalfDepth,
     });
+  }
+
+  private renderParticipant(
+    metadata: ParticipantSnapshot,
+    motion: ParticipantMotionState,
+  ): RenderParticipant {
+    return {
+      participantId: metadata.participantId,
+      displayName: metadata.displayName,
+      avatar: metadata.avatar,
+      connection: metadata.connection,
+      position: { ...motion.position },
+      velocity: { ...motion.velocity },
+      facing: { ...motion.facing },
+      angularVelocity: motion.angularVelocity,
+      health: metadata.health,
+      guard: metadata.guard,
+      action: metadata.action,
+      roundWins: metadata.roundWins,
+      rematchRequested: metadata.rematchRequested,
+    };
   }
 }

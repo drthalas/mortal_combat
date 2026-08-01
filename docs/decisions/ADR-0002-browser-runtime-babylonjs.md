@@ -1,6 +1,6 @@
 # ADR-0002 — Babylon.js as Browser 3D Runtime
 
-**Status**: Accepted / Frozen; primitive path verified by MK-004
+**Status**: Accepted / Frozen; primitive path and fighting shell verified by MK-004/MK-005
 **Date**: 2026-07-31
 **Decision source**: ALE-337 / MK-003
 
@@ -18,7 +18,7 @@ Babylon.js never owns authoritative combat. `packages/game-core` uses pure engin
 
 ## Evidence
 
-The weighted comparison is [engine-decision-matrix.md](../../specs/002-technical-architecture/engine-decision-matrix.md), with primary sources in [research.md](../../specs/002-technical-architecture/research.md).
+The weighted comparison is [engine-decision-matrix.md](../../specs/002-technical-architecture/engine-decision-matrix.md), with primary sources in [research.md](../../specs/002-technical-architecture/research.md). Physical evidence now covers Mac Chrome/WebGPU and Windows Edge/WebGL2 at 60 FPS for the expanded primitive fighting shell; see the [MK-005 test report](../../specs/004-playable-combat/test-report.md).
 
 ## Consequences
 
