@@ -1,6 +1,6 @@
 # ADR-0003 — Authoritative Server with Prediction and Interpolation
 
-**Status**: Proposed for review
+**Status**: Accepted / Frozen; primitive movement subset verified by MK-004
 **Date**: 2026-07-31
 **Decision source**: ALE-337 / MK-003
 

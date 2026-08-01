@@ -20,3 +20,13 @@
 | RK-016 | Current support floor is too broad/undefined | M/M | Safari/GPU matrix blocks consistent cues | adopt recommended provisional matrix; Owner narrows/accepts TOQ-002 | TT-015 | Owner before P4 |
 
 `P/I`: probability / impact (`L`, `M`, `H`). A risk is not closed by documentation; it closes only with the named evidence or an Accepted decision.
+
+## MK-004 evidence update
+
+- RK-001/RK-002: primitive scene held 60 FPS on Mac WebGPU and physical Windows Edge WebGL2; broader content/browser matrix remains open.
+- RK-003: movement correction p95 was 0.10 m at LAN RTT, within the 0.15 m budget; controlled 100 ms RTT/2% loss remains open.
+- RK-004: package-boundary tests keep Babylon/React/transport out of `game-core`.
+- RK-009: one-use claim rotation, replay rejection, expiry, and safe logs passed for the process-local slice.
+- RK-010: JSON traffic stayed functional; the large lazy scene chunk and measured traffic remain optimization observations, not binary-codec evidence.
+- RK-013/RK-014: primitive scope held and physical Windows evidence completed, so the VM fallback was not used.
+- RK-015: active interval observed 59.83 Hz with max measured tick work 1.59 ms for one room; multi-room load remains open.

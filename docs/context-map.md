@@ -49,16 +49,25 @@
 - `specs/002-technical-architecture/tasks.md` — future implementation backlog
 - `specs/002-technical-architecture/traceability.md` — `Owner → FR → TR → ADR → task → EV`
 
-## Предложенные будущие зоны приложения
+### Активная спецификация primitive network slice
 
-Эти пути приняты как архитектурное предложение, но не созданы в MK-003:
+- `specs/003-primitive-network-slice/spec.md` — scope и acceptance MK-004
+- `specs/003-primitive-network-slice/plan.md` — реализованный runtime/network plan
+- `specs/003-primitive-network-slice/tasks.md` — implementation и publication gates
+- `specs/003-primitive-network-slice/traceability.md` — требования → код → evidence
+- `specs/003-primitive-network-slice/test-report.md` — automated и physical two-client evidence
+- `tests/evidence/` — безопасная machine-readable evidence schema/record/harness
+
+## Реализованные зоны primitive slice
+
+В MK-004 созданы только минимальные runtime-зоны primitive two-client slice:
 
 - Web/UI/scene/input/replica: `apps/web/`
 - Authoritative HTTP/WSS/session/lobby/match: `apps/game-server/`
 - Engine-independent simulation: `packages/game-core/`
 - Wire schemas/codecs: `packages/protocol/`
-- Fighter/arena/tuning data: `packages/game-config/`
+- Runtime/network/arena tuning data без fighter content: `packages/game-config/`
 - Observability/evidence types: `packages/observability/`
 - Contract/integration/e2e/network/performance evidence: `tests/`
 
-До отдельного разрешения на implementation не считать эти пути существующим кодом или deployed architecture.
+Combat, fighter/arena content, persistence и Railway deployment по-прежнему не реализованы. Наличие этих путей не означает deployed architecture.

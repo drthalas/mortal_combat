@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/mk004-evidence.schema.json",
+  "title": "MK-004 two-client evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "feature",
+    "build",
+    "protocolVersion",
+    "configIdentity",
+    "environment",
+    "scenario",
+    "metrics",
+    "result",
+    "deviations",
+    "recordedAt"
+  ],
+  "properties": {
+    "feature": { "const": "MK-004" },
+    "build": { "type": "string", "minLength": 1 },
+    "protocolVersion": { "type": "integer", "minimum": 1 },
+    "configIdentity": { "type": "string", "minLength": 1 },
+    "environment": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["device", "operatingSystem", "browser", "graphicsPath", "address"],
+        "properties": {
+          "device": { "type": "string", "minLength": 1 },
+          "operatingSystem": { "type": "string", "minLength": 1 },
+          "browser": { "type": "string", "minLength": 1 },
+          "graphicsPath": { "enum": ["webgpu", "webgl2", "headless"] },
+          "address": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "scenario": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "metrics": { "type": "object", "additionalProperties": { "type": "number" } },
+    "result": { "enum": ["pass", "fail", "blocked"] },
+    "deviations": { "type": "array", "items": { "type": "string" } },
+    "recordedAt": { "type": "string", "format": "date-time" }
+  }
+}

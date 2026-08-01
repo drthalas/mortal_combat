@@ -1,6 +1,6 @@
 # Technical Architecture
 
-**Status**: Proposed for review under ALE-337 / MK-003
+**Status**: Accepted / Frozen under ALE-337; primitive subset implemented under ALE-338
 **Date**: 2026-07-31
 **Detailed package**: [`specs/002-technical-architecture`](../specs/002-technical-architecture/)
 
@@ -13,7 +13,7 @@
 - Persistence: none for technical MVP; Redis/PostgreSQL deferred.
 - Repository: proposed `pnpm` workspace with `apps/web`, `apps/game-server`, `packages/game-core`, `packages/protocol`, `packages/game-config` and test zones.
 
-These are architecture decisions, not implemented components or installed dependencies.
+MK-004 implements only the primitive guest/room/movement/reconnect subset of these decisions. Combat authority, content, persistence, load targets, and Railway topology remain unimplemented.
 
 ## Runtime Boundaries
 
@@ -58,3 +58,14 @@ No deployment is performed in MK-003. A later authorized phase connects both Rai
 Repository shell → deterministic shared core/protocol → primitive physical two-client movement → playable authoritative 1×1 combat → four-fighter/arena presentation → Railway validation → evidence package. Future 2×2/3×3 is shape-compatible but not implemented.
 
 See [roadmap.md](../specs/002-technical-architecture/roadmap.md) and [risk-register.md](../specs/002-technical-architecture/risk-register.md).
+
+## MK-004 implementation evidence
+
+- Workspace paths and strict package boundaries now exist as planned.
+- The browser uses lazy-loaded Babylon.js with Mac WebGPU and physical Windows WebGL2 evidence.
+- The server owns bounded movement at an observed 59.83 Hz and publishes snapshots at 19.94 Hz.
+- Input uses monotonically sequenced intent, a bounded queue, latest-command coalescing per tick, and a 60/s token bucket with capacity 90.
+- The client predicts/replays acknowledged inputs, measures correction magnitude, time-syncs from ping/pong, and interpolates remote state at 100 ms.
+- One-use reconnect claims remain process-local, rotate on resume, and expire after 30 seconds; a 5-second grace status is visible.
+
+See [MK-004 test report](../specs/003-primitive-network-slice/test-report.md) and [traceability](../specs/003-primitive-network-slice/traceability.md). No deployment was performed.

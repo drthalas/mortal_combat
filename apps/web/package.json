@@ -1,0 +1,25 @@
+{
+  "name": "@mk/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@babylonjs/core": "9.19.0",
+    "@babylonjs/loaders": "9.19.0",
+    "@mk/game-config": "workspace:*",
+    "@mk/game-core": "workspace:*",
+    "@mk/protocol": "workspace:*",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "6.0.5",
+    "vite": "8.2.0"
+  }
+}
