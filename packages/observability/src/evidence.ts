@@ -90,9 +90,14 @@ export type FighterSemanticEvidence =
   | 'heavy'
   | 'block'
   | 'blockedHit'
+  | 'guardBreak'
   | 'hit'
+  | 'hitLeft'
+  | 'hitRight'
   | 'knockout'
-  | 'reset';
+  | 'reset'
+  | 'victory'
+  | 'defeat';
 
 export interface FighterAssetClientEvidence {
   readonly device: string;
@@ -106,9 +111,12 @@ export interface FighterAssetClientEvidence {
   readonly maxBelow30Ms: number;
   readonly activeClipsSeen: readonly FighterSemanticEvidence[];
   readonly consoleErrors: readonly string[];
+  readonly role?: 'mac-local' | 'windows-remote';
+  readonly platformClass?: 'mac' | 'windows';
+  readonly graphicsApi?: 'webgpu' | 'webgl2';
 }
 
-export interface FighterAssetEvidence {
+export interface PrototypeFighterAssetEvidence {
   readonly assetId: 'prototype-vanguard';
   readonly assetVersion: string;
   readonly pipelineVersion: 'mk006a-blender-1';
@@ -132,8 +140,55 @@ export interface FighterAssetEvidence {
   readonly result: 'pass' | 'fail' | 'blocked';
 }
 
+export interface RosterFighterAssetEvidence {
+  readonly assetId: 'kestrel-vale';
+  readonly assetVersion: string;
+  readonly pipelineVersion: 'mk006b-blender-1';
+  readonly glbSha256: string;
+  readonly manifestSha256: string;
+  readonly glbBytes: number;
+  readonly sourceBytes: number;
+  readonly decodedTextureBytes: number;
+  readonly clients: readonly FighterAssetClientEvidence[];
+  readonly stateCoverage: readonly FighterSemanticEvidence[];
+  readonly screenshots: readonly string[];
+  readonly palettes: {
+    readonly sharedGlb: boolean;
+    readonly valueSeparated: boolean;
+    readonly nonColorMarkers: readonly ['solid-chevron', 'double-bars'];
+    readonly result: 'pass' | 'fail';
+  };
+  readonly presentation: {
+    readonly duplicateCues: number;
+    readonly suppressedRepeatedSnapshots: number;
+    readonly maxHitStopMs: number;
+    readonly maxCameraShakeMeters: number;
+    readonly cameraShakeOffMaxMeters: number;
+    readonly audioHooksSeen: readonly string[];
+    readonly result: 'pass' | 'fail';
+  };
+  readonly authority: {
+    readonly eventMismatch: number;
+    readonly resourceMismatch: number;
+    readonly resultMismatch: number;
+    readonly result: 'pass' | 'fail';
+  };
+  readonly visualReview: PrototypeFighterAssetEvidence['visualReview'];
+  readonly fallbackSmoke: 'pass' | 'fail';
+  readonly result: 'pass' | 'fail' | 'blocked';
+}
+
+export type FighterAssetEvidence = PrototypeFighterAssetEvidence | RosterFighterAssetEvidence;
+
+export interface WindowsEvidenceRoute {
+  readonly physicalAttempted: boolean;
+  readonly physicalResult: 'available' | 'unavailable';
+  readonly used: 'physical' | 'vm-fallback';
+  readonly note: string;
+}
+
 export interface EvidenceRecord {
-  readonly feature: 'MK-004' | 'MK-005' | 'MK-006A';
+  readonly feature: 'MK-004' | 'MK-005' | 'MK-006A' | 'MK-006B';
   readonly build: string;
   readonly protocolVersion: number;
   readonly configIdentity: string;
@@ -146,6 +201,7 @@ export interface EvidenceRecord {
   readonly reconnect?: ReconnectEvidence;
   readonly impairment?: ImpairmentEvidence;
   readonly fighterAsset?: FighterAssetEvidence;
+  readonly windowsRoute?: WindowsEvidenceRoute;
   readonly result: 'pass' | 'fail' | 'blocked';
   readonly deviations: readonly string[];
   readonly recordedAt: string;

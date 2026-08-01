@@ -1,0 +1,256 @@
+{
+  "feature": "MK-006B",
+  "build": "working-tree-mk006b",
+  "protocolVersion": 2,
+  "configIdentity": "mk005-v1",
+  "environment": [
+    {
+      "device": "Mac Mini",
+      "operatingSystem": "macOS 26.5.2 (25F84)",
+      "browser": "Google Chrome 150",
+      "graphicsPath": "webgpu",
+      "address": "127.0.0.1:5173"
+    },
+    {
+      "device": "Physical Windows laptop",
+      "operatingSystem": "Windows 10 build 10.0.19044.7417",
+      "browser": "Microsoft Edge 150 headless via isolated CDP profile",
+      "graphicsPath": "webgl2",
+      "address": "mac-lan-host:5173"
+    }
+  ],
+  "scenario": [
+    "Mac created a public room, loaded one Kestrel Vale instance, exercised waiting locomotion, and remained joinable on the LAN",
+    "The physical Windows laptop found and joined the room through an independent Edge session; each client rendered two independently animated palette instances from one cached GLB load and fetch",
+    "Both clients observed all 17 required idle, locomotion, combat, terminal, reset, victory, and defeat semantics",
+    "Mac and Windows each held backward input for 10000 ms with zero direction reversals and zero tail jitter while reconciliation remained enabled",
+    "Both clients disabled camera shake, observed a blocked light attack with Health -2 and Guard -10, and recorded zero camera displacement while the preference was off",
+    "Four blocked heavy attacks exhausted Guard and exposed the server-authoritative guard-break state before the runner released block",
+    "Mac completed two authoritative rounds; both clients observed victory and defeat, bounded hit stop and camera shake, then a mutual rematch",
+    "Both clients observed the same 42 unique ordered combat events with zero payload conflicts or cross-client mismatches",
+    "Windows resumed the same authoritative state after reconnect, both clients returned to the lobby, and the room was removed",
+    "A separate forced GLB failure kept the capsule fallback visible and playable with a safe user-facing error"
+  ],
+  "metrics": {
+    "macFps": 60,
+    "windowsFps": 60,
+    "frameTimeMs": 16.67,
+    "macRttMs": 1,
+    "windowsRttMs": 2,
+    "serverTickHz": 59.93865030674847,
+    "snapshotHz": 19.97955010224949,
+    "inboundBytes": 802220,
+    "outboundBytes": 8592649,
+    "macCorrectionP95M": 0,
+    "windowsCorrectionP95M": 0,
+    "rejectedMessages": 0,
+    "maxTickDurationMs": 3.1370830000014394,
+    "startupMs": 25043,
+    "observationMs": 57739,
+    "uniqueCombatEvents": 42,
+    "eventOrderViolations": 0,
+    "crossClientEventMismatches": 0,
+    "backwardTravelM": 6,
+    "backwardTailJitterM": 0,
+    "macAssetReadyMs": 75.2,
+    "windowsAssetReadyMs": 924,
+    "macMinimumFps": 43,
+    "windowsMinimumFps": 23,
+    "macMaxBelow30Ms": 0,
+    "windowsMaxBelow30Ms": 583.6999999955297,
+    "maxHitStopMs": 70,
+    "maxCameraShakeMeters": 0.08,
+    "cameraShakeOffMaxMeters": 0
+  },
+  "controls": {
+    "backwardHoldMs": 10000,
+    "dominantAxis": "x",
+    "travelDistanceM": 6,
+    "directionReversals": 0,
+    "tailJitterRangeM": 0,
+    "remoteMaxDeltaM": 0.6900000000000004,
+    "reconciliationEnabled": true,
+    "result": "pass"
+  },
+  "combat": {
+    "blockedHealthDamage": 2,
+    "blockedGuardDamage": 10,
+    "roundsWon": 2,
+    "uniqueEvents": 42,
+    "matchEndedEvents": 1,
+    "eventOrderViolations": 0,
+    "crossClientEventMismatches": 0,
+    "result": "pass"
+  },
+  "phases": {
+    "seen": ["waiting", "countdown", "fighting", "round_result", "match_result"],
+    "fightBannerSeen": true,
+    "mutualRematchStarted": true
+  },
+  "reconnect": {
+    "resumed": true,
+    "eventSequenceBefore": 42,
+    "eventSequenceAfter": 42,
+    "duplicateEffectObserved": false
+  },
+  "fighterAsset": {
+    "assetId": "kestrel-vale",
+    "assetVersion": "1.0.0",
+    "pipelineVersion": "mk006b-blender-1",
+    "glbSha256": "a0d9c34b6b3074645c99e781839874ce32f8d5e21e6d40e4148f909f2eb0eae3",
+    "manifestSha256": "f8b1b8ccde54adfc193a73e1a560d4e4f271cc8b02d2b6f3e1718ee231814819",
+    "glbBytes": 3086704,
+    "sourceBytes": 6706722,
+    "decodedTextureBytes": 12582912,
+    "clients": [
+      {
+        "device": "Mac Mini",
+        "status": "ready",
+        "loadCount": 1,
+        "fetchCount": 1,
+        "transferredBytes": 3087004,
+        "instanceCount": 2,
+        "readyMs": 75.2,
+        "minimumFps": 43,
+        "maxBelow30Ms": 0,
+        "activeClipsSeen": [
+          "idle",
+          "forward",
+          "backward",
+          "strafeLeft",
+          "strafeRight",
+          "turn",
+          "light",
+          "heavy",
+          "block",
+          "blockedHit",
+          "guardBreak",
+          "hitLeft",
+          "hitRight",
+          "knockout",
+          "reset",
+          "victory",
+          "defeat"
+        ],
+        "consoleErrors": [],
+        "role": "mac-local",
+        "platformClass": "mac",
+        "graphicsApi": "webgpu"
+      },
+      {
+        "device": "Physical Windows laptop",
+        "status": "ready",
+        "loadCount": 1,
+        "fetchCount": 1,
+        "transferredBytes": 3087004,
+        "instanceCount": 2,
+        "readyMs": 924,
+        "minimumFps": 23,
+        "maxBelow30Ms": 583.6999999955297,
+        "activeClipsSeen": [
+          "idle",
+          "forward",
+          "backward",
+          "strafeLeft",
+          "strafeRight",
+          "turn",
+          "light",
+          "heavy",
+          "block",
+          "blockedHit",
+          "guardBreak",
+          "hitLeft",
+          "hitRight",
+          "knockout",
+          "reset",
+          "victory",
+          "defeat"
+        ],
+        "consoleErrors": [],
+        "role": "windows-remote",
+        "platformClass": "windows",
+        "graphicsApi": "webgl2"
+      }
+    ],
+    "stateCoverage": [
+      "idle",
+      "forward",
+      "backward",
+      "strafeLeft",
+      "strafeRight",
+      "turn",
+      "light",
+      "heavy",
+      "block",
+      "blockedHit",
+      "guardBreak",
+      "hitLeft",
+      "hitRight",
+      "knockout",
+      "reset",
+      "victory",
+      "defeat"
+    ],
+    "screenshots": [
+      "assets/fighters/kestrel-vale/evidence/mk006b-mac-waiting.png",
+      "assets/fighters/kestrel-vale/evidence/mk006b-mac-blocked-hit.png",
+      "assets/fighters/kestrel-vale/evidence/mk006b-windows-blocked-hit.png",
+      "assets/fighters/kestrel-vale/evidence/mk006b-mac-ko-canvas.png",
+      "assets/fighters/kestrel-vale/evidence/mk006b-windows-ko-canvas.png",
+      "assets/fighters/kestrel-vale/evidence/mk006b-mac-result.png",
+      "assets/fighters/kestrel-vale/evidence/mk006b-windows-result.png"
+    ],
+    "palettes": {
+      "sharedGlb": true,
+      "valueSeparated": true,
+      "nonColorMarkers": ["solid-chevron", "double-bars"],
+      "result": "pass"
+    },
+    "presentation": {
+      "duplicateCues": 0,
+      "suppressedRepeatedSnapshots": 1401,
+      "maxHitStopMs": 70,
+      "maxCameraShakeMeters": 0.08,
+      "cameraShakeOffMaxMeters": 0,
+      "audioHooksSeen": ["impact.blocked", "impact.heavy"],
+      "result": "pass"
+    },
+    "authority": {
+      "eventMismatch": 0,
+      "resourceMismatch": 0,
+      "resultMismatch": 0,
+      "result": "pass"
+    },
+    "visualReview": {
+      "silhouette": "pass",
+      "materials": "pass",
+      "deformation": "pass",
+      "groundContact": "pass",
+      "transitions": "pass",
+      "rootMotion": "pass",
+      "findings": [
+        "The original open-face silhouette, braided crest, asymmetric raised collar, split mantle, gloves, and boots remain readable in the authored turnaround and runtime chase views without a protected franchise motif.",
+        "Amber and cyan material slots share one GLB while preserving distinct value ranges and the solid-chevron versus double-bars non-color markers on both rendering paths.",
+        "The deformation sheet and physical-client runtime frames show connected shoulders, elbows, wrists, hips, knees, and grounded feet; independent validation found zero topology or weight errors.",
+        "All 17 semantic clips were observed on both clients with no missing state, transition-blocking pop, or unintended root displacement.",
+        "The physical Windows WebGL2 run briefly remained below 30 FPS for 583.7 ms during initial combat sampling, below the 5000 ms acceptance ceiling; steady HUD FPS was 60."
+      ]
+    },
+    "fallbackSmoke": "pass",
+    "result": "pass"
+  },
+  "windowsRoute": {
+    "physicalAttempted": true,
+    "physicalResult": "available",
+    "used": "physical",
+    "note": "The saved physical Windows laptop became reachable on the second availability check and was used for the accepted WebGL2 run; the VM fallback was not used."
+  },
+  "result": "pass",
+  "deviations": [
+    "The physical laptop was unavailable on the first check but became reachable before acceptance evidence was recorded; the required physical route was therefore completed without VM fallback.",
+    "Windows Edge ran headless through a new isolated test-only CDP profile; no existing browser profile, credential store, secret, or user session was accessed.",
+    "The Windows user agent retains the compatibility token Windows NT 10.0, matching the operating-system build reported by the laptop.",
+    "The forced-fallback smoke intentionally aborted the GLB request and produced four expected loader/network console errors only in that isolated page; the acceptance run recorded zero browser console or page errors."
+  ],
+  "recordedAt": "2026-08-01T13:59:18Z"
+}

@@ -87,7 +87,24 @@
 - `tools/blender/`, `tools/assets/` — bounded build и independent validation
 - `tests/evidence/mk006a-2026-08-01.json` — safe Mac/WebGPU + Windows/WebGL2 evidence
 
-## Реализованные зоны MK-004/MK-005/MK-006A
+### Активная спецификация first roster-quality fighter
+
+- `specs/006-roster-quality-fighter/spec.md` — scope и acceptance MK-006B
+- `specs/006-roster-quality-fighter/fighter-concept.md` — original Kestrel Vale identity/silhouette
+- `specs/006-roster-quality-fighter/modeling-and-materials.md` — measured model/material/rig/LOD facts
+- `specs/006-roster-quality-fighter/animation-map.md` — frozen 17-state presentation map
+- `specs/006-roster-quality-fighter/budgets.md` — final runtime/binary/LFS/LOD accounting
+- `specs/006-roster-quality-fighter/provenance.md` — rights chain and 35-entry coverage result
+- `specs/006-roster-quality-fighter/contracts/roster-fighter-contract.md` — manifest/runtime/authority contract
+- `specs/006-roster-quality-fighter/tasks.md` — implementation and review stop gates
+- `specs/006-roster-quality-fighter/test-report.md` — Blender/runtime/physical-platform result
+- `specs/006-roster-quality-fighter/traceability.md` — ALE-342 requirements → diff → checks/evidence
+- `specs/006-roster-quality-fighter/known-limitations.md` — measured limitations/deferred scope
+- `assets/fighters/kestrel-vale/` — original source, textures, review renders, provenance and evidence
+- `apps/web/public/assets/fighters/kestrel-vale/` — exact runtime GLB and manifest
+- `tests/evidence/mk006b-2026-08-01.json` — safe physical Mac/WebGPU + Windows/WebGL2 evidence
+
+## Реализованные зоны MK-004/MK-005/MK-006A/MK-006B
 
 MK-004 создал минимальные runtime-зоны primitive two-client slice; MK-005 развивает те же границы без смены стека:
 
@@ -99,6 +116,7 @@ MK-004 создал минимальные runtime-зоны primitive two-client
 - Observability/evidence types: `packages/observability/`
 - Contract/integration/e2e/network/performance evidence: `tests/`
 - Original technical-art source/provenance/renders: `assets/fighters/prototype-vanguard/`
+- First roster-quality source/provenance/renders/evidence: `assets/fighters/kestrel-vale/`
 - Presentation-only fighter manifest/cache/animation/fallback: `apps/web/src/game/`
 
-Реализованы минимальный light/heavy/block 1×1 loop и один оригинальный replaceable test-fighter, доказывающий art pipeline. Final roster kits/models, special moves, Energy, combos, final arena/content, persistence и Railway deployment по-прежнему не реализованы. Наличие runtime-путей не означает deployed architecture.
+Реализованы минимальный light/heavy/block 1×1 loop, оригинальный replaceable test-fighter pipeline и один original roster-quality fighter proof с 17 presentation states, двумя mirror variants и bounded feedback. Остальные три бойца, canonical roster mapping/kits, special moves, Energy, combos, production arena/content, full VFX/audio, persistence и Railway deployment по-прежнему не реализованы. Наличие runtime-путей не означает deployed architecture.

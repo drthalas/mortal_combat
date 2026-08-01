@@ -18,15 +18,19 @@ import {
   type BabylonFighterInstance,
 } from './fighter-asset-loader.js';
 import {
-  loadPrototypeFighterManifest,
+  loadRosterFighterManifest,
   type FighterAssetManifest,
   type FighterSemantic,
 } from './fighter-definition.js';
+import {
+  FighterPresentationSystem,
+  type FighterPresentationTelemetry,
+} from './fighter-presentation.js';
 
 export type GraphicsPath = 'webgpu' | 'webgl2';
 
 export interface FighterAssetTelemetry {
-  readonly assetId: 'prototype-vanguard';
+  readonly assetId: 'kestrel-vale';
   readonly assetVersion?: string;
   readonly status: 'loading' | 'ready' | 'fallback';
   readonly loadCount: number;
@@ -36,6 +40,8 @@ export interface FighterAssetTelemetry {
   readonly activeClips: Readonly<Record<string, FighterSemantic>>;
   readonly glbBytes?: number;
   readonly readyMs?: number;
+  readonly renderer: string;
+  readonly presentation?: FighterPresentationTelemetry;
   readonly error?: string;
 }
 
@@ -60,6 +66,9 @@ export class PrimitiveScene {
   private assetError: string | undefined;
   private assetReadyMs: number | undefined;
   private readonly assetLoadStartedAt = performance.now();
+  private presentation: FighterPresentationSystem | undefined;
+  private cameraBasePosition: Vector3;
+  private cameraShakeEnabled: boolean;
   private lastFrameAt = performance.now();
   private disposed = false;
 
@@ -71,7 +80,11 @@ export class PrimitiveScene {
     private readonly stateProvider: () => Map<string, RenderParticipant>,
     private readonly fallbackMeshes: Map<string, AbstractMesh>,
     public readonly graphicsPath: GraphicsPath,
-  ) {}
+    cameraShakeEnabled: boolean,
+  ) {
+    this.cameraBasePosition = camera.position.clone();
+    this.cameraShakeEnabled = cameraShakeEnabled;
+  }
 
   public static async create(
     canvas: HTMLCanvasElement,
@@ -79,6 +92,7 @@ export class PrimitiveScene {
     stateProvider: () => Map<string, RenderParticipant>,
     arenaHalfWidth: number,
     arenaHalfDepth: number,
+    cameraShakeEnabled = true,
   ): Promise<PrimitiveScene> {
     let engine: Engine | WebGPUEngine;
     let graphicsPath: GraphicsPath;
@@ -139,6 +153,7 @@ export class PrimitiveScene {
       stateProvider,
       new Map(),
       graphicsPath,
+      cameraShakeEnabled,
     );
     void instance.initializeFighterAssets();
     engine.runRenderLoop(() => instance.render());
@@ -174,13 +189,15 @@ export class PrimitiveScene {
       0,
     );
     return {
-      assetId: 'prototype-vanguard',
+      assetId: 'kestrel-vale',
       status: this.assetStatus,
       loadCount: this.assetCache?.loadCount ?? 0,
       fetchCount: resourceEntries.length,
       transferredBytes,
       instanceCount: this.fighters.size,
       activeClips,
+      renderer: this.graphicsPath === 'webgpu' ? 'Babylon WebGPU' : 'Babylon WebGL2',
+      ...(this.presentation === undefined ? {} : { presentation: this.presentation.telemetry }),
       ...(this.manifest === undefined
         ? {}
         : { assetVersion: this.manifest.assetVersion, glbBytes: this.manifest.glb.bytes }),
@@ -198,16 +215,23 @@ export class PrimitiveScene {
     return { forward, right: { x: forward.z, z: -forward.x } };
   }
 
+  public setCameraShakeEnabled(enabled: boolean): void {
+    this.cameraShakeEnabled = enabled;
+    this.presentation?.setCameraShakeEnabled(enabled);
+  }
+
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
     window.removeEventListener('resize', this.resize);
-    for (const fighter of this.fighters.values()) {
+    for (const [participantId, fighter] of this.fighters) {
+      this.presentation?.removeParticipant(participantId);
       fighter.controller.dispose();
       this.assetCache?.release(fighter.instance);
       fighter.anchor.dispose();
     }
     this.fighters.clear();
+    this.presentation?.dispose();
     this.assetCache?.dispose();
     this.scene.dispose();
     this.engine.dispose();
@@ -217,9 +241,14 @@ export class PrimitiveScene {
 
   private async initializeFighterAssets(): Promise<void> {
     try {
-      const manifest = await loadPrototypeFighterManifest();
+      const manifest = await loadRosterFighterManifest();
       if (this.disposed) return;
       this.manifest = manifest;
+      this.presentation = new FighterPresentationSystem(
+        this.scene,
+        manifest.presentation,
+        this.cameraShakeEnabled,
+      );
       this.assetCache = new FighterAssetCache(new BabylonFighterAssetAdapter(this.scene, manifest));
     } catch {
       this.assetStatus = 'fallback';
@@ -285,6 +314,12 @@ export class PrimitiveScene {
           instance: result.instance,
           controller,
         });
+        this.presentation?.registerMarker(
+          participant.participantId,
+          participant.avatar,
+          result.instance.marker,
+          anchor,
+        );
         this.fallbackMeshes.get(participant.participantId)?.setEnabled(false);
         this.assetStatus = 'ready';
         this.assetError = undefined;
@@ -304,6 +339,7 @@ export class PrimitiveScene {
       mesh.dispose();
       this.fallbackMeshes.delete(participantId);
       this.failedFighters.delete(participantId);
+      this.presentation?.removeParticipant(participantId);
       const fighter = this.fighters.get(participantId);
       if (fighter !== undefined) {
         fighter.controller.dispose();
@@ -346,16 +382,22 @@ export class PrimitiveScene {
         fighter.anchor.position.set(participant.position.x, 0, participant.position.z);
         fighter.anchor.rotation.y = Math.atan2(participant.facing.x, participant.facing.z);
         fighter.controller.apply(participant);
-        fighter.controller.update(deltaSeconds);
+        this.presentation?.processCue(participant, participants, fighter.controller, now);
+        fighter.controller.update(deltaSeconds, now);
       }
     }
+
+    this.presentation?.update(now);
 
     const local = participants.get(this.localParticipantId);
     if (local !== undefined) {
       const facing = new Vector3(local.facing.x, 0, local.facing.z).normalize();
       const target = new Vector3(local.position.x, 1.1, local.position.z);
       const desired = target.subtract(facing.scale(6)).add(new Vector3(0, 3.7, 0));
-      this.camera.position = Vector3.Lerp(this.camera.position, desired, 0.12);
+      this.cameraBasePosition = Vector3.Lerp(this.cameraBasePosition, desired, 0.12);
+      this.camera.position.copyFrom(
+        this.cameraBasePosition.add(this.presentation?.cameraOffset(now) ?? Vector3.Zero()),
+      );
       this.camera.setTarget(target.add(facing.scale(1.2)));
     }
     this.scene.render();

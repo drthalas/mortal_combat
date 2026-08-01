@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { FighterAssetCache, type FighterAssetAdapter } from '../src/game/fighter-asset-loader.js';
+import {
+  FighterAssetCache,
+  paletteColorForMaterial,
+  type FighterAssetAdapter,
+} from '../src/game/fighter-asset-loader.js';
+import type { FighterPaletteVariant } from '../src/game/fighter-definition.js';
 
 interface FakeContainer {
   disposed: boolean;
@@ -64,7 +69,7 @@ describe('FighterAssetCache', () => {
   it('rejects a missing runtime inventory and disposes the invalid container once', async () => {
     const fakeAdapter = adapter({
       validate: vi.fn(() => {
-        throw new Error('PV_hit is missing');
+        throw new Error('KV_hit_left is missing');
       }),
     });
     const cache = new FighterAssetCache(fakeAdapter);
@@ -98,5 +103,22 @@ describe('FighterAssetCache', () => {
     });
     expect(fakeAdapter.instantiate).not.toHaveBeenCalled();
     expect(fakeAdapter.disposeContainer).toHaveBeenCalledTimes(1);
+  });
+
+  it('maps every editable surface to an instance-local palette channel', () => {
+    const variant = {
+      base: [0.1, 0.2, 0.3],
+      secondary: [0.4, 0.5, 0.6],
+      accent: [0.7, 0.8, 0.9],
+      metal: [0.2, 0.3, 0.4],
+      marker: 'solid-chevron',
+      valueClass: 'light-mantle',
+    } as const satisfies FighterPaletteVariant;
+
+    expect(paletteColorForMaterial('KV_MAT_Skin-amber', variant)).toEqual(variant.base);
+    expect(paletteColorForMaterial('KV_MAT_Cloth-amber', variant)).toEqual(variant.secondary);
+    expect(paletteColorForMaterial('KV_MAT_Metal-amber', variant)).toEqual(variant.metal);
+    expect(paletteColorForMaterial('KV_MAT_Accent-amber', variant)).toEqual(variant.accent);
+    expect(paletteColorForMaterial('unrelated', variant)).toBeUndefined();
   });
 });
