@@ -1,0 +1,431 @@
+{
+  "animations": [
+    {
+      "action": "PV_idle",
+      "durationSeconds": 2.0,
+      "frameEnd": 61.0,
+      "frameStart": 1.0,
+      "loop": true,
+      "markers": {},
+      "rootTranslationMeters": 0.0,
+      "rootYawDegrees": 0.0,
+      "runtime": true,
+      "semantic": "idle"
+    },
+    {
+      "action": "PV_locomotion_forward",
+      "durationSeconds": 0.8,
+      "frameEnd": 25.0,
+      "frameStart": 1.0,
+      "loop": true,
+      "markers": {},
+      "rootTranslationMeters": 0.0,
+      "rootYawDegrees": 0.0,
+      "runtime": true,
+      "semantic": "forward"
+    },
+    {
+      "action": "PV_locomotion_backward",
+      "durationSeconds": 1.0,
+      "frameEnd": 31.0,
+      "frameStart": 1.0,
+      "loop": true,
+      "markers": {},
+      "rootTranslationMeters": 0.0,
+      "rootYawDegrees": 0.0,
+      "runtime": true,
+      "semantic": "backward"
+    },
+    {
+      "action": "PV_strafe_left",
+      "durationSeconds": 0.9,
+      "frameEnd": 28.0,
+      "frameStart": 1.0,
+      "loop": true,
+      "markers": {},
+      "rootTranslationMeters": 0.0,
+      "rootYawDegrees": 0.0,
+      "runtime": true,
+      "semantic": "strafeLeft"
+    },
+    {
+      "action": "PV_strafe_right",
+      "durationSeconds": 0.9,
+      "frameEnd": 28.0,
+      "frameStart": 1.0,
+      "loop": true,
+      "markers": {},
+      "rootTranslationMeters": 0.0,
+      "rootYawDegrees": 0.0,
+      "runtime": true,
+      "semantic": "strafeRight"
+    },
+    {
+      "action": "PV_turn",
+      "durationSeconds": 0.8,
+      "frameEnd": 25.0,
+      "frameStart": 1.0,
+      "loop": true,
+      "markers": {},
+      "rootTranslationMeters": 0.0,
+      "rootYawDegrees": 0.0,
+      "runtime": true,
+      "semantic": "turn"
+    },
+    {
+      "action": "PV_attack_light",
+      "durationSeconds": 0.43333333333333335,
+      "frameEnd": 14.0,
+      "frameStart": 1.0,
+      "loop": false,
+      "markers": {
+        "active": 6,
+        "recovery": 8,
+        "windup": 4
+      },
+      "rootTranslationMeters": 0.0,
+      "rootYawDegrees": 0.0,
+      "runtime": true,
+      "semantic": "light"
+    },
+    {
+      "action": "PV_attack_heavy",
+      "durationSeconds": 0.9,
+      "frameEnd": 28.0,
+      "frameStart": 1.0,
+      "loop": false,
+      "markers": {
+        "active": 13,
+        "recovery": 16,
+        "windup": 10
+      },
+      "rootTranslationMeters": 0.0,
+      "rootYawDegrees": 0.0,
+      "runtime": true,
+      "semantic": "heavy"
+    },
+    {
+      "action": "PV_block_idle",
+      "durationSeconds": 1.0,
+      "frameEnd": 31.0,
+      "frameStart": 1.0,
+      "loop": true,
+      "markers": {},
+      "rootTranslationMeters": 0.0,
+      "rootYawDegrees": 0.0,
+      "runtime": true,
+      "semantic": "block"
+    },
+    {
+      "action": "PV_hit_blocked",
+      "durationSeconds": 0.36666666666666664,
+      "frameEnd": 12.0,
+      "frameStart": 1.0,
+      "loop": false,
+      "markers": {},
+      "rootTranslationMeters": 0.0,
+      "rootYawDegrees": 0.0,
+      "runtime": true,
+      "semantic": "blockedHit"
+    },
+    {
+      "action": "PV_hit_normal",
+      "durationSeconds": 0.4666666666666667,
+      "frameEnd": 15.0,
+      "frameStart": 1.0,
+      "loop": false,
+      "markers": {},
+      "rootTranslationMeters": 0.0,
+      "rootYawDegrees": 0.0,
+      "runtime": true,
+      "semantic": "hit"
+    },
+    {
+      "action": "PV_knockout",
+      "durationSeconds": 1.2,
+      "frameEnd": 37.0,
+      "frameStart": 1.0,
+      "loop": false,
+      "markers": {},
+      "rootTranslationMeters": 0.0,
+      "rootYawDegrees": 0.0,
+      "runtime": true,
+      "semantic": "knockout"
+    },
+    {
+      "action": "PV_round_reset",
+      "durationSeconds": 0.8666666666666667,
+      "frameEnd": 27.0,
+      "frameStart": 1.0,
+      "loop": false,
+      "markers": {},
+      "rootTranslationMeters": 0.0,
+      "rootYawDegrees": 0.0,
+      "runtime": true,
+      "semantic": "reset"
+    },
+    {
+      "action": "PV_validation_poses",
+      "durationSeconds": 2.0,
+      "frameEnd": 61.0,
+      "frameStart": 1.0,
+      "loop": false,
+      "markers": {},
+      "rootTranslationMeters": 0.0,
+      "rootYawDegrees": 0.0,
+      "runtime": false,
+      "semantic": "validation"
+    }
+  ],
+  "assetId": "prototype-vanguard",
+  "assetVersion": "1.0.0",
+  "budgets": [
+    {
+      "actual": 5196,
+      "cap": 12000,
+      "metric": "sourceTriangles",
+      "pass": true
+    },
+    {
+      "actual": 2662,
+      "cap": 8000,
+      "metric": "sourceVertices",
+      "pass": true
+    },
+    {
+      "actual": 5196,
+      "cap": 12000,
+      "metric": "glbTriangles",
+      "pass": true
+    },
+    {
+      "actual": 3298,
+      "cap": 8000,
+      "metric": "glbVertices",
+      "pass": true
+    },
+    {
+      "actual": 4,
+      "cap": 4,
+      "metric": "materialSlots",
+      "pass": true
+    },
+    {
+      "actual": 4,
+      "cap": 4,
+      "metric": "primitives",
+      "pass": true
+    },
+    {
+      "actual": 811400,
+      "cap": 2097152,
+      "metric": "glbBytes",
+      "pass": true
+    },
+    {
+      "actual": 2583105,
+      "cap": 8388608,
+      "metric": "sourceBytes",
+      "pass": true
+    },
+    {
+      "actual": 3145728,
+      "cap": 4194304,
+      "metric": "decodedTextureBytes",
+      "pass": true
+    }
+  ],
+  "export": {
+    "animationNames": [
+      "PV_attack_heavy",
+      "PV_attack_light",
+      "PV_block_idle",
+      "PV_hit_blocked",
+      "PV_hit_normal",
+      "PV_idle",
+      "PV_knockout",
+      "PV_locomotion_backward",
+      "PV_locomotion_forward",
+      "PV_round_reset",
+      "PV_strafe_left",
+      "PV_strafe_right",
+      "PV_turn",
+      "PV_validation_poses"
+    ],
+    "animations": 14,
+    "binaryChunkBytes": 632796,
+    "bytes": 811400,
+    "externalBuffers": 0,
+    "externalImages": 0,
+    "images": 3,
+    "materials": 4,
+    "meshes": 1,
+    "nodeNames": [
+      "PV_head",
+      "PV_neck",
+      "PV_hand.L",
+      "PV_forearm.L",
+      "PV_upper_arm.L",
+      "PV_clavicle.L",
+      "PV_hand.R",
+      "PV_forearm.R",
+      "PV_upper_arm.R",
+      "PV_clavicle.R",
+      "PV_chest",
+      "PV_spine",
+      "PV_foot.L",
+      "PV_shin.L",
+      "PV_thigh.L",
+      "PV_foot.R",
+      "PV_shin.R",
+      "PV_thigh.R",
+      "PV_hips",
+      "PV_root",
+      "PV_FighterMesh",
+      "PV_Armature"
+    ],
+    "nodes": 22,
+    "primitives": 4,
+    "scenes": 1,
+    "skins": 1,
+    "textures": 12,
+    "triangles": 5196,
+    "vertices": 3298
+  },
+  "files": [
+    {
+      "bytes": 2583105,
+      "repositoryPath": "assets/fighters/prototype-vanguard/source/prototype-vanguard.blend",
+      "sha256": "22f59782a9c57c0d662cd1583e2a8575110aec176f365358074bc5207a6c11cf"
+    },
+    {
+      "bytes": 811400,
+      "repositoryPath": "apps/web/public/assets/fighters/prototype-vanguard/prototype-vanguard.glb",
+      "sha256": "e06b2b925e40d629aa3f6abdb0d55df78547cc3221f76aaa45cb7726386ce214"
+    },
+    {
+      "bytes": 1385484,
+      "repositoryPath": "assets/fighters/prototype-vanguard/renders/turnaround.png",
+      "sha256": "0919baf58f163142a811d1e30ad8f50651cf4a8cad6f7d07d82714aaf16da907"
+    },
+    {
+      "bytes": 1385485,
+      "repositoryPath": "assets/fighters/prototype-vanguard/renders/deformation-sheet.png",
+      "sha256": "240d590a6c47a8f0e5a91da26accf341ee7aba4aa15bfd2ba5d03d1131ba2640"
+    },
+    {
+      "bytes": 90766,
+      "repositoryPath": "assets/fighters/prototype-vanguard/textures/prototype-vanguard-base-color.png",
+      "sha256": "662ebd2d7979d569a46cdccc4a90cdd70bb6cd79641261282b725fabf2c31b10"
+    },
+    {
+      "bytes": 5732,
+      "repositoryPath": "assets/fighters/prototype-vanguard/textures/prototype-vanguard-normal.png",
+      "sha256": "66c6bffa297f6ba2171d42946876f5efe3effd4374ac5defb1fdbdb73a0d2761"
+    },
+    {
+      "bytes": 6111,
+      "repositoryPath": "assets/fighters/prototype-vanguard/textures/prototype-vanguard-metallic-roughness.png",
+      "sha256": "161f33b5628e228cc4b7eedcfab7a8d845d4b048bf6ae859b4786b2370dc7297"
+    }
+  ],
+  "findings": [],
+  "generatedAt": "2026-08-01T09:58:43.137582+00:00",
+  "geometry": {
+    "bounds": {
+      "max": [1.1100000143051147, 0.22015979886054993, 2.0],
+      "min": [-1.1100000143051147, -0.27000001072883606, 0.0]
+    },
+    "degenerateFaces": 0,
+    "heightMeters": 2.0,
+    "looseVertices": 0,
+    "materialSlots": 4,
+    "meshObjects": 1,
+    "nonManifoldEdges": 0,
+    "pivot": [0.0, 0.0, 0.0],
+    "sourceTriangles": 5196,
+    "sourceVertices": 2662,
+    "unappliedTransform": false,
+    "uvLayers": 1
+  },
+  "materials": {
+    "slots": ["PV_MAT_Skin", "PV_MAT_Cloth", "PV_MAT_Metal", "PV_MAT_Accent"],
+    "sourceMaps": ["baseColor", "normal", "metallicRoughness"],
+    "workflow": "glTF PBR metallic-roughness"
+  },
+  "pipelineVersion": "mk006a-blender-1",
+  "result": "pass",
+  "rig": {
+    "armature": "PV_Armature",
+    "bones": [
+      "PV_root",
+      "PV_hips",
+      "PV_spine",
+      "PV_chest",
+      "PV_neck",
+      "PV_head",
+      "PV_clavicle.L",
+      "PV_upper_arm.L",
+      "PV_forearm.L",
+      "PV_hand.L",
+      "PV_clavicle.R",
+      "PV_upper_arm.R",
+      "PV_forearm.R",
+      "PV_hand.R",
+      "PV_thigh.L",
+      "PV_shin.L",
+      "PV_foot.L",
+      "PV_thigh.R",
+      "PV_shin.R",
+      "PV_foot.R"
+    ],
+    "deformBones": 19,
+    "excessInfluenceVertices": 0,
+    "hierarchy": {
+      "PV_chest": "PV_spine",
+      "PV_clavicle.L": "PV_chest",
+      "PV_clavicle.R": "PV_chest",
+      "PV_foot.L": "PV_shin.L",
+      "PV_foot.R": "PV_shin.R",
+      "PV_forearm.L": "PV_upper_arm.L",
+      "PV_forearm.R": "PV_upper_arm.R",
+      "PV_hand.L": "PV_forearm.L",
+      "PV_hand.R": "PV_forearm.R",
+      "PV_head": "PV_neck",
+      "PV_hips": "PV_root",
+      "PV_neck": "PV_chest",
+      "PV_root": null,
+      "PV_shin.L": "PV_thigh.L",
+      "PV_shin.R": "PV_thigh.R",
+      "PV_spine": "PV_hips",
+      "PV_thigh.L": "PV_hips",
+      "PV_thigh.R": "PV_hips",
+      "PV_upper_arm.L": "PV_clavicle.L",
+      "PV_upper_arm.R": "PV_clavicle.R"
+    },
+    "maximumInfluences": 1,
+    "nonNormalizedVertices": 0,
+    "rootBone": "PV_root",
+    "unknownWeightGroups": [],
+    "unweightedVertices": 0
+  },
+  "scene": {
+    "absoluteOrExternalPaths": 0,
+    "exportForward": "+Z",
+    "exportUp": "+Y",
+    "fps": 30,
+    "hiddenExportObjects": 0,
+    "sourceForward": "-Y",
+    "sourceUp": "+Z",
+    "unitScale": 1.0,
+    "unitSystem": "METRIC"
+  },
+  "schemaVersion": 1,
+  "tool": {
+    "buildHash": "84afd5f785f7",
+    "execution": "background factory-startup, project-owned scripts, no network",
+    "name": "Blender",
+    "platform": "Darwin arm64",
+    "version": "4.5.12 LTS"
+  }
+}

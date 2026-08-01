@@ -17,7 +17,7 @@
     "recordedAt"
   ],
   "properties": {
-    "feature": { "enum": ["MK-004", "MK-005"] },
+    "feature": { "enum": ["MK-004", "MK-005", "MK-006A"] },
     "build": { "type": "string", "minLength": 1 },
     "protocolVersion": { "type": "integer", "minimum": 1 },
     "configIdentity": { "type": "string", "minLength": 1 },
@@ -145,6 +145,141 @@
         "result": { "enum": ["pass", "fail", "blocked"] }
       }
     },
+    "fighterAsset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "assetId",
+        "assetVersion",
+        "pipelineVersion",
+        "glbSha256",
+        "glbBytes",
+        "sourceBytes",
+        "decodedTextureBytes",
+        "clients",
+        "stateCoverage",
+        "screenshots",
+        "visualReview",
+        "fallbackSmoke",
+        "result"
+      ],
+      "properties": {
+        "assetId": { "const": "prototype-vanguard" },
+        "assetVersion": { "type": "string", "minLength": 1 },
+        "pipelineVersion": { "const": "mk006a-blender-1" },
+        "glbSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "glbBytes": { "type": "integer", "minimum": 1, "maximum": 2097152 },
+        "sourceBytes": { "type": "integer", "minimum": 1, "maximum": 8388608 },
+        "decodedTextureBytes": { "type": "integer", "minimum": 1, "maximum": 4194304 },
+        "clients": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "device",
+              "status",
+              "loadCount",
+              "fetchCount",
+              "transferredBytes",
+              "instanceCount",
+              "readyMs",
+              "minimumFps",
+              "maxBelow30Ms",
+              "activeClipsSeen",
+              "consoleErrors"
+            ],
+            "properties": {
+              "device": { "type": "string", "minLength": 1 },
+              "status": { "enum": ["ready", "fallback"] },
+              "loadCount": { "type": "integer", "minimum": 0 },
+              "fetchCount": { "type": "integer", "minimum": 0 },
+              "transferredBytes": { "type": "integer", "minimum": 0 },
+              "instanceCount": { "type": "integer", "minimum": 0 },
+              "readyMs": { "type": "number", "minimum": 0 },
+              "minimumFps": { "type": "number", "minimum": 0 },
+              "maxBelow30Ms": { "type": "number", "minimum": 0, "maximum": 5000 },
+              "activeClipsSeen": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "enum": [
+                    "idle",
+                    "forward",
+                    "backward",
+                    "strafeLeft",
+                    "strafeRight",
+                    "turn",
+                    "light",
+                    "heavy",
+                    "block",
+                    "blockedHit",
+                    "hit",
+                    "knockout",
+                    "reset"
+                  ]
+                }
+              },
+              "consoleErrors": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        },
+        "stateCoverage": {
+          "type": "array",
+          "minItems": 13,
+          "maxItems": 13,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "idle",
+              "forward",
+              "backward",
+              "strafeLeft",
+              "strafeRight",
+              "turn",
+              "light",
+              "heavy",
+              "block",
+              "blockedHit",
+              "hit",
+              "knockout",
+              "reset"
+            ]
+          }
+        },
+        "screenshots": {
+          "type": "array",
+          "minItems": 3,
+          "items": { "type": "string", "pattern": "^assets/fighters/prototype-vanguard/evidence/" }
+        },
+        "visualReview": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "silhouette",
+            "materials",
+            "deformation",
+            "groundContact",
+            "transitions",
+            "rootMotion",
+            "findings"
+          ],
+          "properties": {
+            "silhouette": { "enum": ["pass", "fail"] },
+            "materials": { "enum": ["pass", "fail"] },
+            "deformation": { "enum": ["pass", "fail"] },
+            "groundContact": { "enum": ["pass", "fail"] },
+            "transitions": { "enum": ["pass", "fail"] },
+            "rootMotion": { "enum": ["pass", "fail"] },
+            "findings": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "fallbackSmoke": { "enum": ["pass", "fail"] },
+        "result": { "enum": ["pass", "fail", "blocked"] }
+      }
+    },
     "result": { "enum": ["pass", "fail", "blocked"] },
     "deviations": { "type": "array", "items": { "type": "string" } },
     "recordedAt": { "type": "string", "format": "date-time" }
@@ -154,6 +289,12 @@
       "if": { "properties": { "feature": { "const": "MK-005" } } },
       "then": {
         "required": ["controls", "combat", "phases", "reconnect", "impairment"]
+      }
+    },
+    {
+      "if": { "properties": { "feature": { "const": "MK-006A" } } },
+      "then": {
+        "required": ["controls", "combat", "phases", "reconnect", "fighterAsset"]
       }
     }
   ]

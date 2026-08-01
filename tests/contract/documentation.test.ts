@@ -65,7 +65,52 @@ describe('documentation artifacts', () => {
       impairment: { configuredLossRate: 0.02, result: 'pass' },
       result: 'pass',
     });
-    for (const evidence of [mk004, mk005]) {
+    const mk006a = JSON.parse(
+      readFileSync('tests/evidence/mk006a-2026-08-01.json', 'utf8'),
+    ) as Record<string, unknown>;
+    expect(mk006a).toMatchObject({
+      feature: 'MK-006A',
+      protocolVersion: 2,
+      configIdentity: 'mk005-v1',
+      fighterAsset: {
+        assetId: 'prototype-vanguard',
+        assetVersion: '1.0.0',
+        pipelineVersion: 'mk006a-blender-1',
+        clients: [
+          { status: 'ready', loadCount: 1, fetchCount: 1, instanceCount: 2 },
+          { status: 'ready', loadCount: 1, fetchCount: 1, instanceCount: 2 },
+        ],
+        fallbackSmoke: 'pass',
+        result: 'pass',
+      },
+      combat: { uniqueEvents: 35, eventOrderViolations: 0, result: 'pass' },
+      reconnect: { resumed: true, duplicateEffectObserved: false },
+      result: 'pass',
+    });
+    const fighterAsset = mk006a.fighterAsset as {
+      clients: Array<{ maxBelow30Ms: number }>;
+      screenshots: string[];
+      stateCoverage: string[];
+    };
+    expect(fighterAsset.stateCoverage).toEqual([
+      'idle',
+      'forward',
+      'backward',
+      'strafeLeft',
+      'strafeRight',
+      'turn',
+      'light',
+      'heavy',
+      'block',
+      'blockedHit',
+      'hit',
+      'knockout',
+      'reset',
+    ]);
+    expect(fighterAsset.clients.every(({ maxBelow30Ms }) => maxBelow30Ms <= 5_000)).toBe(true);
+    expect(fighterAsset.screenshots.every((path) => existsSync(path))).toBe(true);
+
+    for (const evidence of [mk004, mk005, mk006a]) {
       expect(evidence.environment).toBeInstanceOf(Array);
       expect(evidence.environment).toHaveLength(2);
       expect(JSON.stringify(evidence)).not.toMatch(

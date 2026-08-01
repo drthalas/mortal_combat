@@ -4,13 +4,28 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 
 const remoteCdp =
-  process.env.MK005_WINDOWS_CDP ?? process.env.MK004_WINDOWS_CDP ?? 'http://127.0.0.1:9223';
+  process.env.MK006A_WINDOWS_CDP ??
+  process.env.MK005_WINDOWS_CDP ??
+  process.env.MK004_WINDOWS_CDP ??
+  'http://127.0.0.1:9223';
 const localUrl =
-  process.env.MK005_LOCAL_URL ?? process.env.MK004_LOCAL_URL ?? 'http://127.0.0.1:5173';
-const lanUrl = process.env.MK005_LAN_URL ?? process.env.MK004_LAN_URL ?? 'http://192.168.1.72:5173';
-const backwardHoldMs = Number(process.env.MK005_BACKWARD_HOLD_MS ?? 10_000);
+  process.env.MK006A_LOCAL_URL ??
+  process.env.MK005_LOCAL_URL ??
+  process.env.MK004_LOCAL_URL ??
+  'http://127.0.0.1:5173';
+const lanUrl =
+  process.env.MK006A_LAN_URL ??
+  process.env.MK005_LAN_URL ??
+  process.env.MK004_LAN_URL ??
+  'http://192.168.1.72:5173';
+const evidenceFeature = process.env.MK_EVIDENCE_FEATURE ?? 'MK-005';
+const collectFighterAsset = evidenceFeature === 'MK-006A';
+const backwardHoldMs = Number(
+  process.env.MK006A_BACKWARD_HOLD_MS ?? process.env.MK005_BACKWARD_HOLD_MS ?? 10_000,
+);
 const chromePath = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const artifactDirectory = path.resolve('output/playwright');
+const fighterEvidenceDirectory = path.resolve('assets/fighters/prototype-vanguard/evidence');
 let remoteBrowser;
 let localBrowser;
 
@@ -21,6 +36,61 @@ function sleep(milliseconds) {
 async function installSafeCollector(page) {
   await page.addInitScript(() => {
     window.__mk005Evidence = { snapshots: [], inputSentAt: [], combatCommands: 0 };
+    window.__mk006aEvidence = { assetObservations: [] };
+    const fighterSemantics = [
+      'idle',
+      'forward',
+      'backward',
+      'strafeLeft',
+      'strafeRight',
+      'turn',
+      'light',
+      'heavy',
+      'block',
+      'blockedHit',
+      'hit',
+      'knockout',
+      'reset',
+    ];
+    window.setInterval(() => {
+      const statusText = document.querySelector(
+        '[data-testid="fighter-asset-status"]',
+      )?.textContent;
+      const loadsText = document.querySelector('[data-testid="fighter-asset-loads"]')?.textContent;
+      const metricsText = document.querySelector(
+        '[data-testid="fighter-asset-metrics"]',
+      )?.textContent;
+      const clipsText = document.querySelector('[data-testid="fighter-active-clips"]')?.textContent;
+      const graphicsText = document.querySelector('[data-testid="graphics-path"]')?.textContent;
+      if (statusText === undefined || loadsText === undefined || clipsText === undefined) return;
+      const status = /ASSET\s+(READY|FALLBACK)/u.exec(statusText)?.[1]?.toLowerCase();
+      const loads = /LOAD\s+(\d+)\s+·\s+FETCH\s+(\d+)\s+·\s+INST\s+(\d+)/u.exec(loadsText);
+      const metrics =
+        /READY\s+(\d+(?:\.\d+)?)\s+MS\s+·\s+GLB\s+(\d+)\s+B\s+·\s+XFER\s+(\d+)\s+B/u.exec(
+          metricsText ?? '',
+        );
+      const fps = /(\d+(?:\.\d+)?)\s+FPS/u.exec(graphicsText ?? '');
+      const graphicsPath = /·\s+(WEBGPU|WEBGL2)/u.exec(graphicsText ?? '')?.[1]?.toLowerCase();
+      window.__mk006aEvidence.assetObservations.push({
+        observedAt: performance.now(),
+        status,
+        loadCount: Number(loads?.[1] ?? 0),
+        fetchCount: Number(loads?.[2] ?? 0),
+        instanceCount: Number(loads?.[3] ?? 0),
+        readyMs: metrics === null ? undefined : Number(metrics[1]),
+        glbBytes: metrics === null ? undefined : Number(metrics[2]),
+        transferredBytes: metrics === null ? undefined : Number(metrics[3]),
+        clips: fighterSemantics.filter((semantic) => clipsText.includes(`:${semantic}`)),
+        fps: Number(fps?.[1] ?? 0),
+        graphicsPath,
+      });
+      if (window.__mk006aEvidence.assetObservations.length > 8_000) {
+        window.__mk006aEvidence.assetObservations.splice(
+          0,
+          window.__mk006aEvidence.assetObservations.length - 8_000,
+        );
+      }
+    }, 50);
     const NativeWebSocket = window.WebSocket;
     window.WebSocket = class EvidenceWebSocket extends NativeWebSocket {
       constructor(...arguments_) {
@@ -167,6 +237,73 @@ async function outboundSummary(page) {
   });
 }
 
+async function fighterAssetSummary(page) {
+  return page.evaluate(() => {
+    const observations = window.__mk006aEvidence.assetObservations;
+    const latest = observations.at(-1) ?? {};
+    const glbResources = performance.getEntriesByType('resource').filter((entry) => {
+      try {
+        return new URL(entry.name).pathname.endsWith(
+          '/assets/fighters/prototype-vanguard/prototype-vanguard.glb',
+        );
+      } catch {
+        return false;
+      }
+    });
+    return {
+      status: latest.status,
+      loadCount: latest.loadCount ?? 0,
+      fetchCount: latest.fetchCount ?? glbResources.length,
+      transferredBytes:
+        latest.transferredBytes ??
+        glbResources.reduce(
+          (total, entry) => total + (entry.transferSize || entry.encodedBodySize || 0),
+          0,
+        ),
+      instanceCount: latest.instanceCount ?? 0,
+      readyMs: latest.readyMs,
+      glbBytes: latest.glbBytes,
+      activeClipsSeen: [...new Set(observations.flatMap((observation) => observation.clips))],
+      minimumFps: Math.min(
+        ...observations.map((observation) => observation.fps).filter((fps) => fps > 0),
+      ),
+      maxBelow30Ms: observations.reduce(
+        (state, observation) => {
+          if (observation.status === 'ready' && observation.fps > 0 && observation.fps < 30) {
+            return {
+              startedAt: state.startedAt ?? observation.observedAt,
+              maximum: Math.max(
+                state.maximum,
+                observation.observedAt - (state.startedAt ?? observation.observedAt),
+              ),
+            };
+          }
+          return { startedAt: undefined, maximum: state.maximum };
+        },
+        { startedAt: undefined, maximum: 0 },
+      ).maximum,
+      graphicsPath: observations.findLast((observation) => observation.graphicsPath)?.graphicsPath,
+      observations: observations.length,
+      resourceEntries: glbResources.length,
+    };
+  });
+}
+
+async function waitForFighterAsset(page, instanceCount, timeoutMs = 20_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const asset = await fighterAssetSummary(page);
+    if (asset.status === 'fallback') throw new Error('Fighter asset entered fallback mode');
+    if (asset.status === 'ready' && asset.instanceCount === instanceCount) return asset;
+    await sleep(50);
+  }
+  throw new Error(`Timed out waiting for ready fighter asset with ${instanceCount} instances`);
+}
+
+function evidenceScreenshot(name) {
+  return path.join(collectFighterAsset ? fighterEvidenceDirectory : artifactDirectory, name);
+}
+
 async function waitForPhase(page, phase, timeoutMs = 10_000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
@@ -298,14 +435,15 @@ async function positionForCombat(observerPage, moverPage) {
     const attacker = await fighterState(observerPage, 'Mac-Mini');
     const target = await fighterState(observerPage, 'Windows-Laptop');
     const forwardSeparation = target.x - attacker.x;
-    const lateralSeparation = Math.abs(target.z - attacker.z);
+    const lateralDelta = target.z - attacker.z;
+    const lateralSeparation = Math.abs(lateralDelta);
     if (forwardSeparation >= 0.65 && forwardSeparation <= 1.45 && lateralSeparation <= 0.5) {
       return { attacker, target };
     }
     if (lateralSeparation > 0.5) {
-      throw new Error(
-        `Cannot position combatants: lateral separation ${lateralSeparation.toFixed(2)} m`,
-      );
+      await holdKeys(moverPage, [lateralDelta > 0 ? 'a' : 'd'], 80);
+      await moverPage.waitForTimeout(150);
+      continue;
     }
     await holdKeys(moverPage, [forwardSeparation > 1.45 ? 'w' : 's'], 80);
     await moverPage.waitForTimeout(150);
@@ -328,15 +466,57 @@ async function heavyUntilRoundEnds(attackerPage, maxAttacks = 8) {
   return attacks;
 }
 
+async function runFallbackSmoke(browser) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await context.newPage();
+  const expectedConsoleErrors = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error') expectedConsoleErrors.push(message.text());
+  });
+  await page.route('**/prototype-vanguard.glb', (route) => route.abort('failed'));
+  await installSafeCollector(page);
+  await page.goto(localUrl, { waitUntil: 'networkidle' });
+  await enterLobby(page, 'Fallback-Smoke');
+  await page.getByRole('button', { name: 'Создать игру' }).click();
+  await page.locator('canvas.game-canvas').waitFor();
+  await page.getByTestId('fighter-asset-error').waitFor();
+  const errorText = await page.getByTestId('fighter-asset-error').textContent();
+  const before = await fighterState(page, 'Fallback-Smoke');
+  await holdKeys(page, ['w'], 450);
+  await page.waitForTimeout(300);
+  const after = await fighterState(page, 'Fallback-Smoke');
+  const moved = Math.hypot(after.x - before.x, after.z - before.z) > 0.1;
+  const canvasVisible = await page.locator('canvas.game-canvas').isVisible();
+  await page.getByRole('button', { name: 'Вернуться в lobby' }).click();
+  await page.getByRole('heading', { name: 'Открытые комнаты' }).waitFor();
+  await context.close();
+  return {
+    status:
+      errorText?.includes('Capsule fallback is active.') && moved && canvasVisible
+        ? 'pass'
+        : 'fail',
+    moved,
+    canvasVisible,
+    safeError: errorText,
+    expectedConsoleErrors: expectedConsoleErrors.length,
+  };
+}
+
 (async () => {
   if (!Number.isFinite(backwardHoldMs) || backwardHoldMs < 10_000) {
     throw new Error('MK005_BACKWARD_HOLD_MS must be at least 10000');
   }
   fs.mkdirSync(artifactDirectory, { recursive: true });
+  if (collectFighterAsset) fs.mkdirSync(fighterEvidenceDirectory, { recursive: true });
   const startedAt = Date.now();
   remoteBrowser = await chromium.connectOverCDP(remoteCdp);
   const remoteContext = remoteBrowser.contexts()[0];
   const windowsPage = remoteContext.pages()[0] ?? (await remoteContext.newPage());
+  if (collectFighterAsset) {
+    const cdpSession = await remoteContext.newCDPSession(windowsPage);
+    await cdpSession.send('Network.clearBrowserCache');
+    await cdpSession.detach();
+  }
   await installSafeCollector(windowsPage);
   await windowsPage.goto(lanUrl, { waitUntil: 'networkidle' });
 
@@ -362,6 +542,7 @@ async function heavyUntilRoundEnds(attackerPage, maxAttacks = 8) {
   await macPage.getByRole('button', { name: 'Создать игру' }).click();
   await macPage.locator('canvas.game-canvas').waitFor();
   await macPage.getByText('Ожидание соперника', { exact: true }).waitFor();
+  const macWaitingAsset = collectFighterAsset ? await waitForFighterAsset(macPage, 1) : undefined;
   const waitingVisible = await macPage
     .getByText('Комната открыта · движение доступно', { exact: true })
     .isVisible();
@@ -388,7 +569,11 @@ async function heavyUntilRoundEnds(attackerPage, maxAttacks = 8) {
   }
   const macBackwardSamples = await sampledHold(macPage, undefined, 'Mac-Mini', 's', backwardHoldMs);
   const macBackward = analyzeBackward(macBackwardSamples);
-  await macPage.screenshot({ path: path.join(artifactDirectory, 'mk005-mac-waiting.png') });
+  await macPage.screenshot({
+    path: evidenceScreenshot(
+      collectFighterAsset ? 'mk006a-mac-waiting.png' : 'mk005-mac-waiting.png',
+    ),
+  });
 
   await windowsPage.getByRole('button', { name: 'Найти игру' }).click();
   await windowsPage.getByRole('button', { name: 'Подключиться' }).click();
@@ -398,6 +583,20 @@ async function heavyUntilRoundEnds(attackerPage, maxAttacks = 8) {
     waitForPhase(windowsPage, 'countdown'),
   ]);
   await Promise.all([waitForPhase(macPage, 'fighting'), waitForPhase(windowsPage, 'fighting')]);
+  if (collectFighterAsset) {
+    await Promise.all([waitForFighterAsset(macPage, 2), waitForFighterAsset(windowsPage, 2)]);
+    for (const [keys, duration] of [
+      [['w'], 180],
+      [['s'], 180],
+      [['a'], 120],
+      [['d'], 120],
+      [['w', 'd'], 80],
+      [['w', 'a'], 80],
+    ]) {
+      await holdKeys(macPage, keys, duration);
+      await macPage.waitForTimeout(220);
+    }
+  }
   const diagnosticsStartedAt = Date.now();
   const diagnosticsAtStart = await fetch('http://127.0.0.1:3001/diagnostics').then((response) =>
     response.json(),
@@ -413,6 +612,10 @@ async function heavyUntilRoundEnds(attackerPage, maxAttacks = 8) {
   const windowsBackward = analyzeBackward(windowsBackwardSamples);
   await holdKeys(windowsPage, ['w'], 1_000);
   await windowsPage.waitForTimeout(350);
+  for (const keys of [['a'], ['d'], ['w', 'd'], ['w', 'a']]) {
+    await holdKeys(windowsPage, keys, 350);
+    await windowsPage.waitForTimeout(250);
+  }
   await positionForCombat(macPage, windowsPage);
 
   const beforeBlock = await fighterState(macPage, 'Windows-Laptop');
@@ -424,6 +627,12 @@ async function heavyUntilRoundEnds(attackerPage, maxAttacks = 8) {
     'Windows-Laptop',
     (state) => state.health < beforeBlock.health && state.guard < beforeBlock.guard,
   );
+  if (collectFighterAsset) {
+    await Promise.all([
+      macPage.screenshot({ path: evidenceScreenshot('mk006a-mac-blocked-hit.png') }),
+      windowsPage.screenshot({ path: evidenceScreenshot('mk006a-windows-blocked-hit.png') }),
+    ]);
+  }
   await windowsPage.keyboard.up('Shift');
   await waitForFighter(windowsPage, 'Windows-Laptop', (state) => state.action === 'idle');
   await macPage.waitForTimeout(500);
@@ -443,8 +652,26 @@ async function heavyUntilRoundEnds(attackerPage, maxAttacks = 8) {
   ]);
   const winnerState = await fighterState(macPage, 'Mac-Mini');
   await Promise.all([
-    macPage.screenshot({ path: path.join(artifactDirectory, 'mk005-mac-result.png') }),
-    windowsPage.screenshot({ path: path.join(artifactDirectory, 'mk005-windows-result.png') }),
+    macPage.screenshot({
+      path: evidenceScreenshot(
+        collectFighterAsset ? 'mk006a-mac-result.png' : 'mk005-mac-result.png',
+      ),
+    }),
+    windowsPage.screenshot({
+      path: evidenceScreenshot(
+        collectFighterAsset ? 'mk006a-windows-result.png' : 'mk005-windows-result.png',
+      ),
+    }),
+    ...(collectFighterAsset
+      ? [
+          macPage
+            .locator('canvas.game-canvas')
+            .screenshot({ path: evidenceScreenshot('mk006a-mac-ko-canvas.png') }),
+          windowsPage
+            .locator('canvas.game-canvas')
+            .screenshot({ path: evidenceScreenshot('mk006a-windows-ko-canvas.png') }),
+        ]
+      : []),
   ]);
 
   await macPage.getByRole('button', { name: 'Реванш' }).click();
@@ -476,6 +703,10 @@ async function heavyUntilRoundEnds(attackerPage, maxAttacks = 8) {
   const macEvents = eventSummary(macSnapshots);
   const windowsEvents = eventSummary(windowsSnapshots);
   const crossClientMismatches = crossClientEventMismatches(macEvents, windowsEvents);
+  const macFighterAsset = collectFighterAsset ? await fighterAssetSummary(macPage) : undefined;
+  const windowsFighterAsset = collectFighterAsset
+    ? await fighterAssetSummary(windowsPage)
+    : undefined;
 
   await macPage.getByRole('button', { name: 'Вернуться в lobby' }).click();
   await Promise.all([
@@ -485,6 +716,28 @@ async function heavyUntilRoundEnds(attackerPage, maxAttacks = 8) {
   await macPage.getByRole('button', { name: 'Найти игру' }).click();
   await macPage.waitForTimeout(250);
   const roomCountAfterLeave = await macPage.locator('.room-card').count();
+  const fallbackSmoke = collectFighterAsset ? await runFallbackSmoke(localBrowser) : undefined;
+  const requiredFighterStates = [
+    'idle',
+    'forward',
+    'backward',
+    'strafeLeft',
+    'strafeRight',
+    'turn',
+    'light',
+    'heavy',
+    'block',
+    'blockedHit',
+    'hit',
+    'knockout',
+    'reset',
+  ];
+  const combinedFighterStates = [
+    ...new Set([
+      ...(macFighterAsset?.activeClipsSeen ?? []),
+      ...(windowsFighterAsset?.activeClipsSeen ?? []),
+    ]),
+  ];
 
   const readMetric = (hud, suffix) => {
     const match = new RegExp(`(\\d+(?:\\.\\d+)?) ${suffix}`, 'u').exec(hud);
@@ -556,6 +809,26 @@ async function heavyUntilRoundEnds(attackerPage, maxAttacks = 8) {
     health,
     roomCountAfterLeave,
     consoleErrors,
+    ...(collectFighterAsset
+      ? {
+          fighterAsset: {
+            macWaiting: macWaitingAsset,
+            mac: macFighterAsset,
+            windows: windowsFighterAsset,
+            stateCoverage: combinedFighterStates,
+            missingStateCoverage: requiredFighterStates.filter(
+              (state) => !combinedFighterStates.includes(state),
+            ),
+            missingMacStateCoverage: requiredFighterStates.filter(
+              (state) => !macFighterAsset.activeClipsSeen.includes(state),
+            ),
+            missingWindowsStateCoverage: requiredFighterStates.filter(
+              (state) => !windowsFighterAsset.activeClipsSeen.includes(state),
+            ),
+            fallbackSmoke,
+          },
+        }
+      : {}),
   };
   process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
 })()

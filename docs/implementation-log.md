@@ -194,3 +194,31 @@ ALE-339 / MK-005 начат от merge-коммита MK-004 в отдельно
 - Living spec, GDD, architecture, context map, MK-002/MK-003 traceability и Open Questions синхронизированы без изменения Owner-frozen full-product scope.
 - Final repository gates и полный diff audit пройдены: formatting, lint, strict typecheck, 18 файлов / 61 тест, builds, audit/licenses, JSON/local links, scope/asset, secret/dependency/Railway/excluded-feature scans и `git diff --check`.
 - Commit/push/PR/merge запрещены до отдельного Accepted / Frozen комментария Review ChatGPT по неизменённому diff.
+
+## 2026-08-01 — Реализован original test-fighter art pipeline
+
+### Итог
+
+По ALE-340 / MK-006A выполнен Full SpecKit и доказан полный путь одного оригинального replaceable fighter: visual direction → source model → Blender cleanup → rig/skin → animations → embedded GLB → Babylon.js integration → Mac/WebGPU + Windows/WebGL2 evidence.
+
+### Pipeline и asset
+
+- Выбран безопасный versioned-script workflow: официальный portable Blender 4.5.12 LTS с проверенным SHA-256, read-only временным mount, factory startup, без MCP/add-ons/network/credentials.
+- Создан оригинальный `prototype-vanguard`: 5,196 tris, 3,298 GLB vertices, 4 PBR material regions, 3 embedded 512 maps, 20-bone rig / 19 deform bones и 13 runtime semantics + validation action.
+- Все gameplay clips in-place. Geometry, weights, accessors, paths, budgets, manifests, provenance и checksums проходят Blender и independent Node validation.
+- GLB `811,400 B`; source `2,583,105 B`; весь retained binary package `7,123,182 B`. LFS не нужен и не используется.
+- Clean Blender exports семантически стабильны, но BIN serialization не всегда bitwise-identical. Физически проверенный GLB закреплён checksum; новый binary checksum требует повторного platform evidence.
+
+### Runtime и evidence
+
+- Один same-origin manifest/container load кэшируется на сцену; два participant получают independent skeleton/animation/material/playback instances.
+- Presentation controller отображает locomotion, turn, light/heavy, block, blocked hit, hit, KO/reset только из существующего authoritative state/events. Capsule остаётся safe loading/error fallback.
+- Mac Mini Chrome 150/WebGPU и разрешённый Windows VM Edge 150/WebGL2 fallback увидели все 13 semantics и два экземпляра при одном GLB fetch/load; final FPS 60, minimum 46/39, время ниже 30 FPS — 0 ms.
+- Full match дал 35 одинаковых ordered events, 2 KO, match result, rematch/reconnect/lobby cleanup без mismatch; forced GLB failure сохранил playable capsule.
+- Physical Windows laptop был недоступен по сохранённому host/address, поэтому использован явно разрешённый Owner VM fallback.
+
+### Scope и gate
+
+- Добавлены Full SpecKit, ADR-0006, provenance manifest, asset budgets/binary policy, source/export/renders, runtime presentation integration, tests и safe evidence.
+- Server/protocol/config, authoritative combat, dependency/lockfile, Railway/deployment, final roster/arena/VFX/audio и следующий content phase не менялись.
+- Статус: `Ready for Review`. Commit/push/PR/merge остаются запрещены до отдельного `Accepted / Frozen` по неизменённому diff.

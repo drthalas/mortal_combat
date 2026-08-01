@@ -27,3 +27,4 @@ ADR используются для фиксации важных решений
 - `ADR-0003-authoritative-network-model.md` — accepted/frozen: authoritative server, prediction/reconciliation/interpolation.
 - `ADR-0004-railway-mvp-topology.md` — accepted/frozen: web + single-replica game service, ephemeral state.
 - `ADR-0005-shared-locomotion-authoritative-combat.md` — proposed for review: stable camera-relative sampling, shared full locomotion state and authoritative combat events.
+- `ADR-0006-versioned-blender-fighter-pipeline.md` — proposed for review: bounded portable Blender scripts, manifest/cache integration and checksum-pinned cross-platform asset evidence.
