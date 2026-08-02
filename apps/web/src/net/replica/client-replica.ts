@@ -83,6 +83,8 @@ export class ClientReplica {
   private readonly remoteFrames = new Map<string, RemoteFrame[]>();
   private readonly metadata = new Map<string, ParticipantSnapshot>();
   private readonly presentationCues = new Map<string, FighterPresentationCue>();
+  private readonly presentationEventQueue: CombatEvent[] = [];
+  private currentRoomId: string;
   private local: ParticipantMotionState;
   private authoritativeLocal: ParticipantMotionState | undefined;
   private currentMatch: MatchSnapshot;
@@ -139,6 +141,7 @@ export class ClientReplica {
       angularVelocity: this.local.angularVelocity,
     };
     this.currentMatch = initial.match;
+    this.currentRoomId = initial.roomId;
     this.currentServerTick = initial.serverTick;
     this.presentedEventSequence = initial.match.latestEventSequence;
     this.remember(initial);
@@ -164,6 +167,18 @@ export class ClientReplica {
 
   public get serverTick(): number {
     return this.currentServerTick;
+  }
+
+  public get roomId(): string {
+    return this.currentRoomId;
+  }
+
+  public drainPresentationEvents(): CombatEvent[] {
+    return this.presentationEventQueue.splice(0);
+  }
+
+  public authoritativeParticipants(): ReadonlyMap<string, ParticipantSnapshot> {
+    return new Map(this.metadata);
   }
 
   public get pendingCount(): number {
@@ -245,11 +260,13 @@ export class ClientReplica {
       .sort((left, right) => left.eventSequence - right.eventSequence);
     if (newEvents.length > 0) {
       this.presentedEventSequence = newEvents.at(-1)!.eventSequence;
+      this.presentationEventQueue.push(...newEvents);
     }
     for (const event of newEvents) this.recordPresentationEvent(event, snapshot);
     if (lifecycleReset) this.recordRoundReset(snapshot);
     this.remember(snapshot);
     this.currentMatch = snapshot.match;
+    this.currentRoomId = snapshot.roomId;
     this.currentServerTick = snapshot.serverTick;
     const authoritative = snapshot.participants.find(
       (participant) => participant.participantId === this.localParticipantId,
@@ -416,7 +433,7 @@ export class ClientReplica {
       });
     } else if (event.type === 'blocked' || event.type === 'guard_broken') {
       this.presentationCues.set(event.targetParticipantId, {
-        semantic: 'blockedHit',
+        semantic: event.type === 'guard_broken' ? 'guardBreakHit' : 'blockedHit',
         eventSequence: event.eventSequence,
         expiresAtTick: snapshot.serverTick + Math.ceil(this.config.tickRate * 0.37),
         ...(event.actorParticipantId === undefined

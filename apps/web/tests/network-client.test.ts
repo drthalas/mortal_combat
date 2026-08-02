@@ -33,7 +33,7 @@ describe('fighting-game shell contract', () => {
     );
 
     for (const required of [
-      'MK-006C · FOUR-FIGHTER ROSTER',
+      'MK-006D · BROKEN MERIDIAN LOCAL MVP',
       'Ожидание соперника',
       'Health',
       'Guard',
@@ -53,6 +53,11 @@ describe('fighting-game shell contract', () => {
       'maxPendingInputs',
       'camera-shake-toggle',
       'fighter-presentation-metrics',
+      'arena-readiness',
+      'arena-runtime-metrics',
+      'audio-runtime-metrics',
+      'frame-performance-metrics',
+      'audio-mute-toggle',
       'CharacterSelectView',
       'fighterId',
       'paletteId',

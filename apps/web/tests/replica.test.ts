@@ -301,10 +301,41 @@ describe('ClientReplica', () => {
     );
     expect(replica.applySnapshot(next).map((entry) => entry.eventSequence)).toEqual([2]);
     expect(replica.applySnapshot(next)).toEqual([]);
+    expect(replica.drainPresentationEvents().map((entry) => entry.eventSequence)).toEqual([2]);
+    expect(replica.drainPresentationEvents()).toEqual([]);
     expect(replica.renderParticipants(1_150).get(remoteId)?.presentationCue).toMatchObject({
       semantic: 'hitLeft',
       eventSequence: 2,
     });
+  });
+
+  it('keeps Guard break presentation distinct from an ordinary block', () => {
+    const guardBreak: CombatEvent = {
+      eventId: '00000000-0000-4000-8000-000000000014',
+      eventSequence: 14,
+      serverTick: 20,
+      type: 'guard_broken',
+      actorParticipantId: localId,
+      targetParticipantId: remoteId,
+      guardDelta: -20,
+    };
+    const replica = new ClientReplica(localId, snapshot(0, 900, -2, 2, 0), config);
+    replica.applySnapshot(
+      snapshot(
+        20,
+        1_000,
+        -2,
+        2,
+        0,
+        {},
+        { action: { type: 'guard_break', endsAtTick: 65 }, guard: 0 },
+        { latestEventSequence: 14, recentEvents: [guardBreak] },
+      ),
+    );
+    expect(replica.renderParticipants(1_050).get(remoteId)?.presentationCue?.semantic).toBe(
+      'guardBreakHit',
+    );
+    expect(replica.drainPresentationEvents()).toEqual([guardBreak]);
   });
 
   it('expires deduplicated hit cues and adds a bounded reset cue on countdown transition', () => {

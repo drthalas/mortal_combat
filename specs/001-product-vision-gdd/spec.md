@@ -4,9 +4,9 @@
 
 **Created**: 2026-07-31
 
-**Status**: Accepted / Frozen product baseline; living implementation update through MK-006C
+**Status**: Accepted / Frozen product baseline; living implementation update through MK-006D
 
-**Input**: Linear ALE-336 Description and Owner comments through 2026-07-31 17:02 UTC; ALE-337 Accepted technical/playtest baselines; ALE-344 local controls/roster scope and Owner control acceptance through 2026-08-01
+**Input**: Linear ALE-336 Description and Owner comments through 2026-07-31 17:02 UTC; ALE-337 Accepted technical/playtest baselines; ALE-344 accepted local controls/roster scope; ALE-347 local MVP polish scope and final `Audio fix accepted` verdict as of 2026-08-02
 
 ## Canonical Source and Precedence
 
@@ -33,6 +33,18 @@
 - Q: Which desktop mapping is now the accepted implemented subset? → A: Exact-canvas Pointer Lock with native Escape release; relative mouse yaw/pitch; horizontal-yaw camera-relative W/S/A/D; LMB light, RMB block, and `E` heavy. Default sensitivity is `0.85` with the retained slider.
 - Q: How are local fighters distinct without breaching the binary cap? → A: All four reuse one accepted project-owned GLB/rig/animation inventory and apply instance-local original proportions, silhouette modules, value-aware palettes, seat markers, and bounded basic profiles. Unique production source models remain deferred.
 - Q: Does this phase choose deployment or remote asset storage? → A: No. Two checksummed environment-selected Mac Mini roots provide primary/backup working copies. Object storage, Railway Bucket, Cloudflare, deployment, and public transport remain separately gated.
+
+### Session 2026-08-02 — MK-006D living implementation boundary
+
+- Q: Does Broken Meridian change authoritative arena geometry? → A: No. The local-MVP rendition preserves the existing flat `16 m × 10 m` server bounds and safe spawns; landmarks, horizon, lighting, fog, and visible boundary treatment are non-colliding presentation. The broader OQ-011 footprint/verticality remains unresolved.
+- Q: What is allowed to trigger VFX/audio? → A: Existing server event sequences, phase/tick identities, result/participant facts, and deterministic cadence derived from authoritative velocity/tick. Local hit guesses and animation callbacks cannot decide contact feedback.
+- Q: How is original audio stored without consuming the binary budget? → A: Fifteen project-authored numeric synthesis recipes generate checksum-pinned mono PCM at runtime; Git contains no audio binary and gameplay has a safe silence fallback.
+- Q: Does MK-006D change gameplay, dependencies, or deployment? → A: No. Protocol v3, config `mk006c-v2`, server authority, roster profiles, damage/Guard/timing, dependencies/lockfiles, Railway/Cloudflare, and deployment remain unchanged.
+- Q: What completes acceptance? → A: Mac Mini automation plus direct physical MacBook Chrome and physical Windows Edge/Chrome review of the exact LAN build, followed by an explicit Owner local-MVP verdict. Screen Sharing/VM/CDP alone cannot supply the qualitative verdict.
+- Q: What remains after MK-006D acceptance? → A: Fighter models/silhouettes,
+  locomotion/attack/hit animations, and arena art require further visual polish; a genuinely musical
+  light original loop will later replace the accepted silence fallback. These items do not reopen the
+  frozen local-MVP scope.
 
 ## User Scenarios & Testing _(mandatory)_
 

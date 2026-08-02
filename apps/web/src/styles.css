@@ -688,6 +688,28 @@ footer {
   transform: translateX(-50%);
 }
 
+.arena-loading-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.6rem;
+  pointer-events: none;
+  color: #dff7ff;
+  background:
+    radial-gradient(circle at center, rgba(17, 58, 78, 0.38), transparent 42%), rgba(2, 5, 10, 0.88);
+  letter-spacing: 0.09em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.arena-loading-overlay small {
+  color: var(--muted);
+  font-size: 0.65rem;
+}
+
 .pointer-lock-action {
   border-color: rgba(255, 193, 93, 0.7);
   padding: 0.72rem 1rem;
@@ -932,6 +954,21 @@ footer {
   text-align: right;
 }
 
+.match-telemetry:not([open]) {
+  padding: 0.4rem 0.55rem;
+}
+
+.match-telemetry:not([open]) > :not(summary) {
+  display: none;
+}
+
+.match-telemetry summary {
+  cursor: pointer;
+  color: #b7cbd0;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
 .status-dot {
   display: inline-block;
   width: 7px;
@@ -984,6 +1021,32 @@ footer {
   font-weight: 900;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+
+.audio-volume-control {
+  display: grid;
+  gap: 0.16rem;
+  min-width: 90px;
+  color: #9cb7bd;
+  font-size: 0.55rem;
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.audio-volume-control input[type='range'] {
+  width: 90px;
+  min-height: 18px;
+  border: 0;
+  padding: 0;
+  accent-color: var(--cyan);
+  background: transparent;
+}
+
+.audio-mute-toggle[aria-pressed='true'] {
+  border-color: #8c6d43;
+  color: #c7b89d;
+  background: linear-gradient(135deg, #261f18, #100d0a);
 }
 
 .camera-sensitivity-control input[type='range'] {
@@ -1052,11 +1115,12 @@ footer {
   inset: 0;
   z-index: 5;
   display: grid;
-  place-content: center;
+  place-content: end center;
   justify-items: center;
-  padding: 2rem;
+  padding: 2rem 2rem 7rem;
   background:
-    linear-gradient(115deg, rgba(255, 88, 22, 0.11), transparent 44%), rgba(2, 4, 6, 0.82);
+    linear-gradient(115deg, rgba(255, 88, 22, 0.11), transparent 44%),
+    linear-gradient(180deg, transparent 24%, rgba(2, 4, 6, 0.9) 82%);
   text-align: center;
 }
 

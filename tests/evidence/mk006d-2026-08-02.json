@@ -1,0 +1,294 @@
+{
+  "feature": "MK-006D",
+  "build": "agent/mk-006d-local-mvp-polish@working-tree/base-b1f0e6ad",
+  "protocolVersion": 3,
+  "configIdentity": "mk006c-v2",
+  "environment": [
+    {
+      "device": "Mac Mini host/automation",
+      "operatingSystem": "macOS 26.5.2 (25F84)",
+      "browser": "Google Chrome 150",
+      "graphicsPath": "webgpu",
+      "address": "127.0.0.1:5173"
+    },
+    {
+      "device": "Physical Windows laptop automation",
+      "operatingSystem": "Windows 10 build 10.0.19044.7417",
+      "browser": "Microsoft Edge 150 headless via isolated CDP profile",
+      "graphicsPath": "webgl2",
+      "address": "mac-lan-host:5173"
+    }
+  ],
+  "scenario": [
+    "Production preview loaded Broken Meridian and the original synthesized audio package on Mac Mini WebGPU and a physical Windows laptop WebGL2",
+    "All four fighter identities, both palette families, an alternate pair, and a deterministic same-palette mirror were exercised",
+    "Both clients completed waiting, countdown, FIGHT, movement, light/heavy/block, Guard break, hit, two authoritative KO rounds, match result, rematch, reconnect, and return to select",
+    "Both clients observed 42 identical ordered authoritative events with no cross-client mismatch or duplicate presentation emission",
+    "Each client held backward for 10000 ms without direction reversal or tail jitter while reconciliation remained enabled",
+    "Forced fighter-load failure retained a visible, movable capsule fallback and a safe diagnostic",
+    "Owner completed direct physical MacBook Chrome and Windows Edge/Chrome review and accepted the audio remediation and local MVP"
+  ],
+  "metrics": {
+    "serverTickHz": 59.959018747965295,
+    "snapshotHz": 19.992722955246176,
+    "inboundBytes": 835464,
+    "outboundBytes": 9685615,
+    "rejectedMessages": 52,
+    "maxTickDurationMs": 3.1168329999782145,
+    "startupMs": 114244,
+    "observationMs": 77462,
+    "uniqueCombatEvents": 42,
+    "eventOrderViolations": 0,
+    "crossClientEventMismatches": 0,
+    "macBackwardTravelM": 6.23,
+    "windowsBackwardTravelM": 6,
+    "macBackwardTailJitterM": 0,
+    "windowsBackwardTailJitterM": 0,
+    "macAssetReadyMs": 62.3,
+    "windowsAssetReadyMs": 283.5,
+    "macMedianFps": 59.9,
+    "windowsMedianFps": 59.2,
+    "macMinimumFps": 3.4,
+    "windowsMinimumFps": 1,
+    "macMaxBelow30Ms": 297,
+    "windowsMaxBelow30Ms": 1024,
+    "maxHitStopMs": 70,
+    "maxCameraShakeMeters": 0.08,
+    "cameraShakeOffMaxMeters": 0,
+    "automationEscapeFallbacks": 11
+  },
+  "controls": {
+    "backwardHoldMs": 10000,
+    "dominantAxis": "x",
+    "travelDistanceM": 6,
+    "directionReversals": 0,
+    "tailJitterRangeM": 0,
+    "remoteMaxDeltaM": 0,
+    "reconciliationEnabled": true,
+    "result": "pass"
+  },
+  "combat": {
+    "blockedHealthDamage": 2,
+    "blockedGuardDamage": 11,
+    "roundsWon": 2,
+    "uniqueEvents": 42,
+    "matchEndedEvents": 1,
+    "eventOrderViolations": 0,
+    "crossClientEventMismatches": 0,
+    "result": "pass"
+  },
+  "phases": {
+    "seen": ["waiting", "countdown", "fighting", "round_result", "match_result"],
+    "fightBannerSeen": true,
+    "mutualRematchStarted": true
+  },
+  "reconnect": {
+    "resumed": true,
+    "eventSequenceBefore": 42,
+    "eventSequenceAfter": 42,
+    "duplicateEffectObserved": false
+  },
+  "pointerLock": {
+    "exactCanvas": true,
+    "cursorHidden": true,
+    "relativeDeltasOnly": true,
+    "nativeEscapeOnly": true,
+    "captureClickSuppressed": true,
+    "continuousSecondsPerDirection": 10,
+    "directions": ["up", "down", "left", "right"],
+    "unexpectedExits": 0,
+    "result": "pass"
+  },
+  "rosterMvp": {
+    "rosterVersion": "mk006c-roster-v1",
+    "fighters": ["aster-rime", "kestrel-vale", "orun-coil", "sena-gale"],
+    "palettesPerFighter": 2,
+    "previewedFighters": ["aster-rime", "kestrel-vale", "orun-coil", "sena-gale"],
+    "selectedPair": ["aster-rime", "orun-coil"],
+    "profilesObserved": ["aster-rime", "kestrel-vale", "orun-coil", "sena-gale"],
+    "selection": {
+      "confirmedBeforeRoomAction": true,
+      "serverLocked": true,
+      "reconnectPreserved": true,
+      "rematchPreserved": true,
+      "returnPreserved": true,
+      "invalidSelectionRejected": true,
+      "result": "pass"
+    },
+    "mirror": {
+      "fighterId": "kestrel-vale",
+      "paletteIds": ["primary", "primary"],
+      "distinctMarkerFallback": true,
+      "result": "pass"
+    },
+    "locomotion": {
+      "authoritativePlayback": true,
+      "oneShotRestarts": 0,
+      "rootMotionObserved": false,
+      "result": "pass"
+    },
+    "storage": {
+      "policyVersion": "mk006c-local-v1",
+      "primaryValid": true,
+      "backupValid": true,
+      "declaredEntries": 2,
+      "unexpectedHeavyFiles": 0,
+      "trackedNewHeavyBytes": 0,
+      "result": "pass"
+    },
+    "externalScreenshots": [
+      "external-evidence/mk006c/mk006c-mac-character-select.png",
+      "external-evidence/mk006c/mk006c-mac-waiting.png",
+      "external-evidence/mk006c/mk006c-mac-blocked-hit.png",
+      "external-evidence/mk006c/mk006c-windows-blocked-hit.png"
+    ],
+    "result": "pass"
+  },
+  "localMvp": {
+    "arena": {
+      "arenaId": "broken-meridian",
+      "version": "broken-meridian-1.0.0",
+      "manifestSha256": "e8f2bc52d9b3a5dfe05eea37daf48337904867b9894dd2cd31adc1ee7eafa264",
+      "runtimeBytes": 0,
+      "meshCount": 31,
+      "materialCount": 6,
+      "drawCalls": 31,
+      "triangles": 17020,
+      "estimatedGpuBytes": 490736,
+      "boundaryMismatches": 0,
+      "decorativeCollisions": 0,
+      "fallbackSmoke": "pass"
+    },
+    "presentation": {
+      "version": "mk006d-presentation-1.0.0",
+      "requiredRolesSeen": [
+        "impact-light",
+        "impact-heavy",
+        "block",
+        "guard-break",
+        "countdown",
+        "fight",
+        "ko",
+        "round-result",
+        "victory",
+        "defeat",
+        "reset"
+      ],
+      "authoritativeIdentities": 33,
+      "duplicateEmissions": 0,
+      "suppressedRepeats": 0,
+      "maxHitStopMs": 70,
+      "maxCameraShakeMeters": 0.08,
+      "maxConcurrentEffects": 3,
+      "result": "pass"
+    },
+    "audio": {
+      "packageId": "broken-meridian-original-audio",
+      "version": "mk006d-audio-1.0.0",
+      "cueCount": 15,
+      "encodedGitBytes": 0,
+      "decodedBytes": 343540,
+      "unlockState": "ready",
+      "played": 207,
+      "duplicateEmissions": 0,
+      "fallbackSmoke": "pass",
+      "result": "pass"
+    },
+    "settings": {
+      "sensitivity": true,
+      "cameraShake": true,
+      "masterVolume": true,
+      "musicVolume": true,
+      "sfxVolume": true,
+      "mute": true,
+      "malformedValuesClamped": true,
+      "result": "pass"
+    },
+    "performance": [
+      {
+        "device": "Mac Mini host/automation",
+        "medianFps": 59.9,
+        "minimumFps": 3.4,
+        "frameTimeP95Ms": 23.5,
+        "frameTimeP99Ms": 23.5,
+        "longestBelow30Ms": 297,
+        "loadMs": 62.3,
+        "graphicsPath": "webgpu"
+      },
+      {
+        "device": "Physical Windows laptop automation",
+        "medianFps": 59.2,
+        "minimumFps": 1,
+        "frameTimeP95Ms": 115.1,
+        "frameTimeP99Ms": 115.1,
+        "longestBelow30Ms": 1024,
+        "loadMs": 283.5,
+        "graphicsPath": "webgl2"
+      }
+    ],
+    "physicalRoutes": {
+      "macBook": {
+        "directPhysical": true,
+        "browser": "Google Chrome — Owner direct physical playtest",
+        "remoteDesktop": false,
+        "result": "pass"
+      },
+      "windows": {
+        "directPhysical": true,
+        "browser": "Microsoft Edge/Chrome — Owner direct physical playtest",
+        "remoteDesktop": false,
+        "result": "pass"
+      }
+    },
+    "lifecycle": {
+      "allFourFighters": true,
+      "bothPaletteFamilies": true,
+      "mirror": true,
+      "bestOfThree": true,
+      "rematch": true,
+      "reconnect": true,
+      "returnToSelect": true,
+      "eventMismatch": 0,
+      "resourceMismatch": 0,
+      "resultMismatch": 0,
+      "result": "pass"
+    },
+    "storage": {
+      "inheritedPolicyVersion": "mk006c-local-v1",
+      "primaryValid": true,
+      "backupValid": true,
+      "newHeavyEntries": 0,
+      "newRegularGitBinaryBytes": 0,
+      "result": "pass"
+    },
+    "ownerVerdict": {
+      "verdict": "accepted",
+      "findings": [
+        "Mechanics accepted: movement, camera, arena loading, attacks, block, and match flow work.",
+        "Audio 1.1.0 accepted: hiss is gone, the silence fallback is accepted, and combat SFX remain.",
+        "Lobby and tab/window close stop audio on MacBook and Windows; reconnect/rematch/re-entry did not produce duplicate loops.",
+        "Fighter models/silhouettes, locomotion/attack/hit animations, arena art, and a light original music loop remain non-blocking carry-over."
+      ]
+    },
+    "externalScreenshots": [
+      "evidence/mk006d/mk006d-mac-waiting.png",
+      "evidence/mk006d/mk006d-mac-blocked-hit.png",
+      "evidence/mk006d/mk006d-windows-blocked-hit.png",
+      "evidence/mk006d/mk006d-mac-result.png",
+      "evidence/mk006d/mk006d-windows-result.png",
+      "evidence/mk006d/mk006d-mac-ko-canvas.png",
+      "evidence/mk006d/mk006d-windows-ko-canvas.png"
+    ],
+    "result": "pass"
+  },
+  "result": "pass",
+  "deviations": [
+    "Owner direct physical MacBook Chrome and Windows Edge/Chrome review supplements the recorded automation and supplies the accepted qualitative verdict.",
+    "Mac Mini WebGPU, Screen Sharing, VM, and isolated browser automation remain host/diagnostic evidence and are not represented as substitutes for the Owner's direct physical verdict.",
+    "Production builds omit dev-only Pointer Lock telemetry, so relative-delta and native-Escape invariants remain backed by the frozen MK-006C physical acceptance plus code/contract regression tests; the MK-006D runner retained exact-canvas lock with zero unexpected exits.",
+    "CDP key injection cannot invoke browser-level Escape, so the harness used 11 direct document.exitPointerLock calls solely to access UI controls and reacquired real Pointer Lock after each transition.",
+    "One-second Windows and 297 ms Mac frame-time outliers occurred during headless automation capture; continuous sub-30 intervals remained below the 5000 ms acceptance ceiling.",
+    "Screenshots remain in ignored local output and are referenced by stable evidence names, keeping new regular-Git binary bytes at zero."
+  ],
+  "recordedAt": "2026-08-02T14:32:51Z"
+}

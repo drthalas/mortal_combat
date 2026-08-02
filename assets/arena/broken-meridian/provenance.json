@@ -1,0 +1,19 @@
+{
+  "schemaVersion": "mk006d-provenance-v1",
+  "provenanceId": "mk006d-arena-broken-meridian",
+  "assetId": "broken-meridian",
+  "author": "Mortal Combat project",
+  "creationMethod": "Original procedural geometry, materials, lighting, and environment authored as project-owned TypeScript and JSON",
+  "license": "Project-owned; redistribution with this repository is permitted",
+  "redistributionAllowed": true,
+  "officialExtractedAssets": false,
+  "paidOrCredentialedServices": false,
+  "externalContentAssets": false,
+  "newBinaryBytes": 0,
+  "sourcePaths": [
+    "apps/web/public/assets/arena/broken-meridian/manifest.json",
+    "apps/web/src/game/arena-definition.ts",
+    "apps/web/src/game/arena-builder.ts"
+  ],
+  "fallback": "broken-meridian-minimal"
+}

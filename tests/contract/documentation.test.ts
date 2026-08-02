@@ -243,7 +243,34 @@ describe('documentation artifacts', () => {
       ),
     ).toBe(true);
 
-    for (const evidence of [mk004, mk005, mk006a, mk006b, mk006c]) {
+    const mk006d = JSON.parse(
+      readFileSync('tests/evidence/mk006d-2026-08-02.json', 'utf8'),
+    ) as Record<string, unknown>;
+    expect(mk006d).toMatchObject({
+      feature: 'MK-006D',
+      protocolVersion: 3,
+      configIdentity: 'mk006c-v2',
+      localMvp: {
+        arena: {
+          arenaId: 'broken-meridian',
+          runtimeBytes: 0,
+          boundaryMismatches: 0,
+          decorativeCollisions: 0,
+          fallbackSmoke: 'pass',
+        },
+        presentation: { duplicateEmissions: 0, result: 'pass' },
+        audio: { cueCount: 15, encodedGitBytes: 0, result: 'pass' },
+        physicalRoutes: {
+          macBook: { directPhysical: true, result: 'pass' },
+          windows: { directPhysical: true, result: 'pass' },
+        },
+        ownerVerdict: { verdict: 'accepted' },
+        result: 'pass',
+      },
+      result: 'pass',
+    });
+
+    for (const evidence of [mk004, mk005, mk006a, mk006b, mk006c, mk006d]) {
       expect(evidence.environment).toBeInstanceOf(Array);
       expect(evidence.environment).toHaveLength(2);
       expect(JSON.stringify(evidence)).not.toMatch(

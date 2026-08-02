@@ -3,20 +3,32 @@ import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Engine } from '@babylonjs/core/Engines/engine';
 import { WebGPUEngine } from '@babylonjs/core/Engines/webgpuEngine';
 import { Ray } from '@babylonjs/core/Culling/ray';
-import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Scene } from '@babylonjs/core/scene';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import type { CombatEvent, MatchSnapshot, ParticipantSnapshot } from '@mk/protocol';
 
+import type { AudioEngine, AudioEngineTelemetry } from '../audio/audio-engine.js';
+import {
+  defaultAudioSettings,
+  type AudioCueId,
+  type AudioSettings,
+} from '../audio/audio-definition.js';
 import {
   resolveCameraObstructionDistance,
   SmoothedCameraController,
   type CameraConfig,
 } from '../input/camera-controller.js';
 import type { RenderParticipant } from '../net/replica/client-replica.js';
+import {
+  buildBrokenMeridianArena,
+  type ArenaInstance,
+  type ArenaTelemetry,
+} from './arena-builder.js';
+import { fallbackArenaDefinition, loadArenaDefinition } from './arena-definition.js';
 import { FighterAnimationController } from './fighter-animation-controller.js';
 import {
   BabylonFighterAssetAdapter,
@@ -35,9 +47,27 @@ import {
   FighterPresentationSystem,
   type FighterPresentationTelemetry,
 } from './fighter-presentation.js';
+import {
+  loadPresentationDefinition,
+  type PresentationDefinition,
+} from './presentation-definition.js';
+import { mapCombatEvent, mapMatchPhase } from './presentation-event-map.js';
+import {
+  FramePerformanceTracker,
+  type FramePerformanceTelemetry,
+} from './performance-telemetry.js';
 import { fighterDefinition, loadRosterManifest, type RosterManifest } from './roster-definition.js';
 
 export type GraphicsPath = 'webgpu' | 'webgl2';
+
+export interface AuthoritativePresentationFrame {
+  readonly matchId: string;
+  readonly match: MatchSnapshot;
+  readonly serverTick: number;
+  readonly tickRate: number;
+  readonly events: readonly CombatEvent[];
+  readonly participants: ReadonlyMap<string, ParticipantSnapshot>;
+}
 
 export interface FighterAssetTelemetry {
   readonly assetId: 'kestrel-vale';
@@ -52,7 +82,10 @@ export interface FighterAssetTelemetry {
   readonly glbBytes?: number;
   readonly readyMs?: number;
   readonly renderer: string;
+  readonly arena: ArenaTelemetry;
   readonly presentation?: FighterPresentationTelemetry;
+  readonly audio?: AudioEngineTelemetry;
+  readonly performance: FramePerformanceTelemetry;
   readonly error?: string;
 }
 
@@ -80,11 +113,17 @@ export class PrimitiveScene {
   private assetReadyMs: number | undefined;
   private readonly assetLoadStartedAt = performance.now();
   private presentation: FighterPresentationSystem | undefined;
+  private presentationDefinition: PresentationDefinition | undefined;
+  private audioSettings: AudioSettings = defaultAudioSettings;
+  private audioUnlockRequested = false;
+  private attachedAudio: AudioEngine | undefined;
+  private readonly observedPresentationIdentities = new Set<string>();
   private cameraBasePosition: Vector3;
   private readonly cameraController: SmoothedCameraController;
   private cameraDistance: number;
   private cameraShakeEnabled: boolean;
   private lastFrameAt = performance.now();
+  private readonly performanceTracker = new FramePerformanceTracker();
   private disposed = false;
 
   private constructor(
@@ -93,7 +132,10 @@ export class PrimitiveScene {
     private readonly camera: FreeCamera,
     private readonly localParticipantId: string,
     private readonly stateProvider: () => Map<string, RenderParticipant>,
+    private readonly presentationFrameProvider: () => AuthoritativePresentationFrame,
+    private readonly audioProvider: () => AudioEngine | undefined,
     private readonly fallbackMeshes: Map<string, AbstractMesh>,
+    private readonly arena: ArenaInstance,
     public readonly graphicsPath: GraphicsPath,
     private readonly cameraConfig: CameraConfig,
     initialCameraYaw: number,
@@ -112,6 +154,8 @@ export class PrimitiveScene {
     canvas: HTMLCanvasElement,
     localParticipantId: string,
     stateProvider: () => Map<string, RenderParticipant>,
+    presentationFrameProvider: () => AuthoritativePresentationFrame,
+    audioProvider: () => AudioEngine | undefined,
     arenaHalfWidth: number,
     arenaHalfDepth: number,
     cameraConfig: CameraConfig,
@@ -146,30 +190,19 @@ export class PrimitiveScene {
     camera.inputs.clear();
     camera.minZ = 0.1;
     camera.fov = 0.82;
-    new HemisphericLight('hemispheric', new Vector3(0.2, 1, 0.1), scene).intensity = 0.9;
-
-    const ground = MeshBuilder.CreateGround(
-      'arena-floor',
-      { width: arenaHalfWidth * 2, height: arenaHalfDepth * 2 },
-      scene,
-    );
-    const groundMaterial = new StandardMaterial('floor-material', scene);
-    groundMaterial.diffuseColor = new Color3(0.09, 0.13, 0.18);
-    groundMaterial.specularColor = new Color3(0.04, 0.04, 0.04);
-    ground.material = groundMaterial;
-
-    const boundaryMaterial = new StandardMaterial('boundary-material', scene);
-    boundaryMaterial.emissiveColor = new Color3(0.25, 0.32, 0.4);
-    for (const [name, width, depth, x, z] of [
-      ['north', arenaHalfWidth * 2 + 0.3, 0.12, 0, arenaHalfDepth],
-      ['south', arenaHalfWidth * 2 + 0.3, 0.12, 0, -arenaHalfDepth],
-      ['east', 0.12, arenaHalfDepth * 2 + 0.3, arenaHalfWidth, 0],
-      ['west', 0.12, arenaHalfDepth * 2 + 0.3, -arenaHalfWidth, 0],
-    ] as const) {
-      const rail = MeshBuilder.CreateBox(name, { width, depth, height: 0.08 }, scene);
-      rail.position.set(x, 0.04, z);
-      rail.material = boundaryMaterial;
-      rail.metadata = { cameraObstruction: true };
+    const expectedBounds = { halfWidth: arenaHalfWidth, halfDepth: arenaHalfDepth };
+    let arena: ArenaInstance;
+    try {
+      const definition = await loadArenaDefinition(expectedBounds);
+      arena = buildBrokenMeridianArena(scene, definition);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : 'Arena manifest unavailable';
+      arena = buildBrokenMeridianArena(
+        scene,
+        fallbackArenaDefinition(expectedBounds),
+        'fallback',
+        reason,
+      );
     }
 
     const instance = new PrimitiveScene(
@@ -178,13 +211,17 @@ export class PrimitiveScene {
       camera,
       localParticipantId,
       stateProvider,
+      presentationFrameProvider,
+      audioProvider,
       new Map(),
+      arena,
       graphicsPath,
       cameraConfig,
       Math.atan2(initialCameraFacing.x, initialCameraFacing.z),
       cameraShakeEnabled,
     );
     void instance.initializeFighterAssets();
+    void instance.initializeMvpPresentation();
     engine.runRenderLoop(() => instance.render());
     window.addEventListener('resize', instance.resize);
     return instance;
@@ -226,7 +263,10 @@ export class PrimitiveScene {
       instanceCount: this.fighters.size,
       activeClips,
       renderer: this.graphicsPath === 'webgpu' ? 'Babylon WebGPU' : 'Babylon WebGL2',
+      arena: this.arena.telemetry,
       ...(this.presentation === undefined ? {} : { presentation: this.presentation.telemetry }),
+      ...(this.audioProvider() === undefined ? {} : { audio: this.audioProvider()!.telemetry }),
+      performance: this.performanceTracker.telemetry,
       ...(this.manifest === undefined
         ? {}
         : { assetVersion: this.manifest.assetVersion, glbBytes: this.manifest.glb.bytes }),
@@ -260,9 +300,30 @@ export class PrimitiveScene {
     this.presentation?.setCameraShakeEnabled(enabled);
   }
 
+  public setAudioSettings(settings: AudioSettings): void {
+    this.audioSettings = settings;
+    this.audioProvider()?.setSettings(settings);
+  }
+
+  public async unlockAudio(): Promise<boolean> {
+    this.audioUnlockRequested = true;
+    const audio = this.audioProvider();
+    const unlocked = (await audio?.unlock()) ?? false;
+    if (unlocked && audio !== undefined) {
+      if (audio.telemetry.ambientState === 'paused') {
+        audio.resumeAmbient('arena-user-gesture-resume');
+      } else {
+        audio.startAmbient('arena-user-gesture-start');
+      }
+    }
+    return unlocked;
+  }
+
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.audioProvider()?.stopAll('scene-dispose');
+    this.attachedAudio = undefined;
     window.removeEventListener('resize', this.resize);
     for (const [participantId, fighter] of this.fighters) {
       this.presentation?.removeParticipant(participantId);
@@ -274,6 +335,7 @@ export class PrimitiveScene {
     this.fighters.clear();
     this.presentation?.dispose();
     this.assetCache?.dispose();
+    this.arena.dispose();
     this.scene.dispose();
     this.engine.dispose();
   }
@@ -296,15 +358,54 @@ export class PrimitiveScene {
       }
       this.manifest = manifest;
       this.rosterManifest = rosterManifest;
-      this.presentation = new FighterPresentationSystem(
-        this.scene,
-        manifest.presentation,
-        this.cameraShakeEnabled,
-      );
+      this.configurePresentation();
       this.assetCache = new FighterAssetCache(new BabylonFighterAssetAdapter(this.scene, manifest));
     } catch {
       this.assetStatus = 'fallback';
       this.assetError = 'Fighter manifest could not be loaded; capsule fallback is active.';
+    }
+  }
+
+  private async initializeMvpPresentation(): Promise<void> {
+    try {
+      const definition = await loadPresentationDefinition();
+      if (this.disposed) return;
+      this.presentationDefinition = definition;
+      this.configurePresentation();
+    } catch {
+      // The accepted compact hit/block presentation remains available as a coherent fallback.
+    }
+  }
+
+  private configurePresentation(): void {
+    if (this.manifest === undefined) return;
+    this.presentation?.dispose();
+    this.presentation = new FighterPresentationSystem(
+      this.scene,
+      this.manifest.presentation,
+      this.cameraShakeEnabled,
+      this.presentationDefinition,
+      (cueId, identity) => {
+        if (
+          (identity.role === 'victory' || identity.role === 'defeat') &&
+          identity.subjectParticipantId !== this.localParticipantId
+        ) {
+          return;
+        }
+        this.audioProvider()?.play(cueId as AudioCueId, identity.key);
+      },
+    );
+    const participants = this.stateProvider();
+    for (const [participantId, fighter] of this.fighters) {
+      const participant = participants.get(participantId);
+      if (participant !== undefined) {
+        this.presentation.registerMarker(
+          participantId,
+          participant.avatar,
+          fighter.instance.marker,
+          fighter.anchor,
+        );
+      }
     }
   }
 
@@ -426,6 +527,8 @@ export class PrimitiveScene {
 
   private render(): void {
     const now = performance.now();
+    this.syncAudioEngine();
+    this.performanceTracker.recordFrame(now);
     const deltaSeconds = Math.max(0, Math.min((now - this.lastFrameAt) / 1_000, 0.1));
     this.lastFrameAt = now;
     this.cameraController.step(deltaSeconds);
@@ -457,10 +560,11 @@ export class PrimitiveScene {
         fighter.anchor.position.set(participant.position.x, 0, participant.position.z);
         fighter.anchor.rotation.y = Math.atan2(participant.facing.x, participant.facing.z);
         fighter.controller.apply(participant);
-        this.presentation?.processCue(participant, participants, fighter.controller, now);
         fighter.controller.update(deltaSeconds, now);
       }
     }
+
+    this.processAuthoritativePresentation(participants, now);
 
     this.presentation?.update(now);
 
@@ -516,5 +620,61 @@ export class PrimitiveScene {
       this.camera.setTarget(lookTarget);
     }
     this.scene.render();
+  }
+
+  private processAuthoritativePresentation(
+    participants: ReadonlyMap<string, RenderParticipant>,
+    nowMs: number,
+  ): void {
+    const presentation = this.presentation;
+    if (presentation === undefined || this.presentationDefinition === undefined) return;
+    const frame = this.presentationFrameProvider();
+    const fighters = new Map(
+      [...frame.participants].map(([participantId, participant]) => [
+        participantId,
+        participant.fighterId,
+      ]),
+    );
+    const controllers = new Map(
+      [...this.fighters].map(([participantId, fighter]) => [participantId, fighter.controller]),
+    );
+    const identities = [
+      ...frame.events.flatMap((event) => {
+        const identity = mapCombatEvent(frame.matchId, event, fighters);
+        return identity === undefined ? [] : [identity];
+      }),
+      ...mapMatchPhase(frame.matchId, frame.match, frame.serverTick, frame.tickRate, [
+        ...frame.participants.keys(),
+      ]),
+    ];
+    for (const identity of identities) {
+      if (this.observedPresentationIdentities.has(identity.key)) continue;
+      this.observedPresentationIdentities.add(identity.key);
+      presentation.processIdentity(identity, participants, controllers, nowMs);
+    }
+    if (frame.match.phase === 'fighting') {
+      for (const [participantId, participant] of frame.participants) {
+        const speed = Math.hypot(participant.velocity.x, participant.velocity.z);
+        if (speed < 0.5) continue;
+        const cadenceTicks = Math.max(
+          12,
+          Math.round(frame.tickRate * (0.5 - Math.min(speed, 7) * 0.025)),
+        );
+        const stepBucket = Math.floor(frame.serverTick / cadenceTicks);
+        const identity = `${frame.matchId}:footstep:${participantId}:${stepBucket}`;
+        if (this.observedPresentationIdentities.has(identity)) continue;
+        this.observedPresentationIdentities.add(identity);
+        this.audioProvider()?.play('locomotion.footstep', identity);
+      }
+    }
+  }
+
+  private syncAudioEngine(): void {
+    const audio = this.audioProvider();
+    if (audio === undefined || audio === this.attachedAudio) return;
+    this.attachedAudio = audio;
+    audio.setSettings(this.audioSettings);
+    if (this.audioUnlockRequested) void this.unlockAudio();
+    this.configurePresentation();
   }
 }

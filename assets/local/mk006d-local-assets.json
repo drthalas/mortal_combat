@@ -1,0 +1,33 @@
+{
+  "schemaVersion": "mk006d-local-v1",
+  "feature": "MK-006D",
+  "policy": {
+    "primaryEnvironmentVariable": "MK_LOCAL_ASSET_ROOT",
+    "backupEnvironmentVariable": "MK_LOCAL_ASSET_BACKUP_ROOT",
+    "rootsMustDiffer": true,
+    "absoluteRootsTracked": false,
+    "symlinksAllowed": false,
+    "heavyThresholdBytes": 524288,
+    "newRegularGitBinaryBytes": 0
+  },
+  "inheritedManifest": "assets/roster/mk006c-local-assets.json",
+  "newHeavyEntries": [],
+  "generatedPackages": [
+    {
+      "packageId": "broken-meridian-procedural",
+      "materialization": "generated-local",
+      "generatorPath": "apps/web/src/game/arena-builder.ts",
+      "requiredForRuntime": true,
+      "fallback": "broken-meridian-minimal",
+      "futureObjectKey": "arena/broken-meridian/v1/generated"
+    },
+    {
+      "packageId": "mk006d-audio-pcm",
+      "materialization": "generated-local",
+      "generatorPath": "apps/web/src/audio/audio-synthesis.ts",
+      "requiredForRuntime": true,
+      "fallback": "silence",
+      "futureObjectKey": "audio/mk006d/v1/generated-pcm"
+    }
+  ]
+}

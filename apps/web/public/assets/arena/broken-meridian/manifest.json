@@ -1,0 +1,46 @@
+{
+  "schemaVersion": "mk006d-arena-v1",
+  "arenaId": "broken-meridian",
+  "version": "broken-meridian-1.0.0",
+  "bounds": { "halfWidth": 8, "halfDepth": 5 },
+  "visibleBoundary": { "insetMeters": 0, "heightMeters": 0.16 },
+  "spawns": [
+    { "slot": "amber", "x": -3.2, "z": 0 },
+    { "slot": "cyan", "x": 3.2, "z": 0 }
+  ],
+  "cameraSafeRegion": { "halfWidth": 15, "halfDepth": 13, "minimumHeight": 8 },
+  "layers": [
+    { "id": "combat-floor", "authority": "gameplay-floor", "collision": false },
+    { "id": "meridian-boundary", "authority": "visible-boundary", "collision": false },
+    { "id": "observatory-ruins", "authority": "decorative", "collision": false },
+    { "id": "storm-horizon", "authority": "decorative", "collision": false }
+  ],
+  "lighting": {
+    "hemisphericIntensity": 0.62,
+    "directionalIntensity": 1.18,
+    "environmentIntensity": 0.24
+  },
+  "materials": [
+    { "id": "basalt-floor", "role": "floor" },
+    { "id": "meridian-inlay", "role": "boundary" },
+    { "id": "fractured-bronze", "role": "landmark" },
+    { "id": "storm-slate", "role": "background" },
+    { "id": "ion-glow", "role": "atmosphere" }
+  ],
+  "obstructionTags": [],
+  "fallback": {
+    "id": "broken-meridian-minimal",
+    "keepsFloor": true,
+    "keepsBoundary": true,
+    "keepsLighting": true
+  },
+  "budgets": {
+    "maxMeshes": 80,
+    "maxMaterials": 16,
+    "maxDrawCalls": 100,
+    "maxTriangles": 150000,
+    "maxEstimatedGpuBytes": 33554432,
+    "newBinaryBytes": 0
+  },
+  "provenancePath": "assets/arena/broken-meridian/provenance.json"
+}

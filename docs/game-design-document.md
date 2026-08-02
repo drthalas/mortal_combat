@@ -621,11 +621,17 @@ Gameplay distinction is limited to versioned server-owned movement/turn and exis
 
 ## 15. Arena Design
 
-### 15.1 MVP arena concept — Proposed for playtest (`OQ-011`)
+### 15.1 MVP arena concept — Proposed product target (`OQ-011`)
 
 **Name**: The Broken Meridian
 
 **Theme**: An original abandoned astronomical calibration hall open to a storm-lit sky. Brass measurement arcs, dark stone, and dim luminous meridian lines provide directional landmarks without copying an existing arena.
+
+#### 15.1.1 MK-006D Broken Meridian local-MVP rendition — Accepted early baseline
+
+ALE-347 implements the first cohesive original arena rendition without changing frozen gameplay geometry. The exact server-owned `16 m × 10 m` flat combat floor, bounds, and safe spawns remain canonical. A dark basalt plate, bright meridian/boundary inlays, two value-distinct spawn rings, broken calibration pylons, sightline-safe exterior fins, a distant horizon instrument, storm fog, and layered hemispheric/directional light establish direction and depth. Every ruin/environment element is non-colliding, non-pickable presentation outside gameplay authority.
+
+The runtime validates a versioned manifest, compares the visible edge/corner samples with authoritative half-bounds, reports mesh/material/triangle/draw/GPU estimates, and falls back to a coherent minimal floor/boundary/light scene on invalid content. The implementation proves the local 1×1 visual direction and budget; it does not accept the larger proposed product footprint, ramps/galleries, colliding cover, team spawns, or vertical combat under `OQ-011`.
 
 ### 15.2 Proposed spatial budget — OQ-011
 
@@ -707,6 +713,10 @@ The MVP requires clear prompts and feedback, not a full tutorial campaign. A sho
 
 The original primitive shell covers guest entry, create/find room actions, public-room entries, in-arena waiting, countdown/FIGHT, Health and Guard bars, both names, round wins, round timer, connection state, round result, match result, mutual rematch and lobby return. It uses only project-created typography, CSS panels and primitive Babylon meshes; no protected franchise asset, final fighter model or final arena production is included. Energy and ability readiness are absent because their gameplay is outside MK-005.
 
+### 16.6 MK-006D local-MVP presentation shell — Accepted / Frozen
+
+The shell now identifies the Broken Meridian build, keeps the real asset/readiness overlay visible until arena and fighter presentation are usable, places terminal result actions without hiding the fight, and collapses connection/render diagnostics by default. Sensitivity and camera-shake preferences remain intact. New persistent master/music/SFX sliders and mute are bounded and malformed stored values are clamped. Pointer Lock start/resume remains the audio-unlock gesture and still consumes the first click without attacking. Loading, fallback, reconnect, waiting, countdown, fighting, round result, match result, rematch, return, and selection remain truthful server-driven states.
+
 ## 17. Violence, Finishers, and Dismemberment
 
 ### 17.1 Accepted direction
@@ -759,6 +769,14 @@ fighter is implied by this proof.
 The character-select shell presents four cards, original biographies/archetype labels, two palette swatches per fighter, explicit confirmation, and a reusable actual-GLB preview. A latest-request guard prevents stale asynchronous preview loads from showing or submitting the wrong identity. In the arena, proportion, module shape/placement, material values, and seat markers distinguish identities beyond whole-body recolor while remaining presentation-only.
 
 The final physical matrix covered all four definitions, both palette sets, one identical primary/primary mirror, every match phase, block/Guard break/hit/KO/result presentation, and a safe movable capsule fallback. Final aesthetic/animation acceptance remains an Owner qualitative review; automated and screenshot evidence do not make that judgment.
+
+#### 17.4.3 MK-006D authoritative VFX, original audio, and transitions
+
+The existing server event sequence and phase/tick state now map through one versioned presentation table to light/heavy impact, block, Guard break, countdown, FIGHT, KO, round result, victory, defeat, and reset identities. Short procedural shapes, brightness/value contrast, bounded hit hold (`≤70 ms`), disableable non-stacking shake (`≤0.08 m`), and fighter-specific frost/flame/storm/blade accents improve readability without deciding contact or resources. Repeated snapshots and reconnect use the same identity ledger and cannot emit a second authoritative cue.
+
+Fifteen original project-authored audio recipes cover UI navigation/confirm/cancel, impacts, block, Guard break, footsteps, countdown/FIGHT, round result, KO, victory/defeat, and an ambient slot. The browser deterministically synthesizes checksum-pinned mono PCM, routes it through master/music/SFX/mute controls, caps voices, unlocks only from a real gesture, and preserves a fully playable silence fallback. Owner rejected the initial noise bed as hiss, so audio `1.1.0` removes it and leaves the ambient slot explicitly silent/non-looping until a genuinely musical original loop is reviewed. Lobby/disconnect/page teardown stop every source and close the AudioContext where the page lifetime ends. No official sample, voice, extracted content, paid service, network asset, or audio binary is used.
+
+Animation selection remains server-semantic presentation with no runtime root translation/yaw. Eased bounded crossfades reduce pops; a short authoritative-tick KO hold prevents victory/defeat from erasing the terminal fall. These changes do not alter startup, active/recovery timing, damage, Guard, movement, result, or reconciliation.
 
 ## 18. Performance and Responsiveness Budgets
 
@@ -1024,6 +1042,10 @@ VFX/audio, gamepad, storage scaling, and Railway deployment remain later phases.
 ### 24.3 MK-006C local-roster readiness boundary
 
 MK-006C proves the accepted desktop Pointer Lock/camera-relative control scheme, four original local definitions, character select, mirror handling, bounded server-authoritative basic profiles, full physical Mac/Windows two-client lifecycle, and a checksummed local primary/backup asset workflow. It adds no new heavy binary and does not claim four unique production sculpts, final character kits/balance, production arena, specials/Energy, gamepad, full VFX/audio, remote disaster recovery, Railway Bucket/Cloudflare, deployment, or public readiness.
+
+### 24.4 MK-006D local-MVP readiness boundary
+
+MK-006D completes the accepted local presentation layer: original Broken Meridian 1×1 rendition, lighting/environment, authoritative effect/audio mapping, fighting shell/settings polish, bounded animation transitions, strict provenance/budgets, and expanded cross-client telemetry. It adds zero new binary bytes and leaves protocol v3, config `mk006c-v2`, four bounded basic profiles, and server authority unchanged. Direct physical MacBook Chrome plus physical Windows Edge/Chrome and the explicit Owner local-MVP verdict passed. It does not claim the wider OQ-011 arena geometry, four unique production sculpts or final kits, Energy/specials/advanced defense/gamepad, remote asset recovery, Railway/Cloudflare, deployment, public readiness, final model/silhouette quality, final locomotion/attack/hit animations, final arena art, or finished music; those content-polish items remain carry-over.
 
 ## 25. Open Questions Summary
 

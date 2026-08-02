@@ -325,3 +325,71 @@ pipeline и presentation-only интеграцию, не начинает ост
 - Постоянное правило: Mac Mini — host/build/automation/headless/LAN preview; Owner Mac verdict — прямой physical MacBook Chrome; Owner Windows verdict — прямой physical Windows laptop Edge/Chrome. Screen Sharing/VM/remote desktop не заменяют physical verdict для mouse feel, Pointer Lock, camera, animations и visual latency.
 - Direct physical MacBook Chrome test обязателен в следующей interactive фазе. Railway, Cloudflare, deployment и следующая фаза остаются вне ALE-344.
 - Owner разрешил publication cycle; точные PR/commit/merge/main-sync результаты фиксируются в итоговом комментарии ALE-344.
+
+## 2026-08-02 — MK-006D local MVP polish implementation
+
+### Scope and planning
+
+- ALE-347 прочитана из Linear до начала изменений; Owner comments отсутствовали. Задача переведена в `In Progress`.
+- Работа начата от синхронизированного `main` `b1f0e6ad3c0ddb5adb761c093a1c79e45ed3e573` в отдельной ветке `agent/mk-006d-local-mvp-polish`.
+- Выполнен Full SpecKit `specify → clarify → plan → tasks`; пакет `specs/008-local-mvp-polish/` фиксирует arena, VFX, audio, presentation, animation, budgets, local storage, physical evidence и publication stop.
+
+### Runtime and content
+
+- Добавлена original procedural arena **Broken Meridian** поверх точных server half-bounds `8 × 5 m`: basalt/meridian floor, visible edge/corner language, spawn rings, non-colliding observatory ruins, storm horizon, hemispheric/directional lighting, fog, manifest validation, budgets и coherent minimal fallback.
+- Existing authoritative combat event sequences, match phase/ticks и result/participant facts отображаются через один versioned presentation map и identity ledger. Light/heavy/block/Guard-break/countdown/FIGHT/KO/result/victory/defeat/reset VFX bounded по lifetime/concurrency/hit hold/shake и не меняют gameplay.
+- Пятнадцать original numeric synthesis recipes создают checksum-pinned mono PCM в browser; общий App-owned Web Audio engine обслуживает UI/match, master/music/SFX/mute, voice caps, gesture unlock, telemetry и silence fallback. Audio binaries и новые dependencies отсутствуют.
+- Fighting shell получил truthful arena readiness, collapsed diagnostics, audio settings, result/readability polish и inline text favicon. Animation transitions используют easing и удерживают KO перед terminal victory/defeat без root motion или timing change.
+- Replica сохраняет authoritative event stream для presentation, а evidence collector записывает arena/audio/frame/presentation identities. Protocol v3, config `mk006c-v2`, server simulation/combat, damage/Guard, reconciliation и roster profiles не менялись.
+
+### Assets, checks, and evidence state
+
+- Strict validator подтверждает `15` audio cues, `343,540 B` decoded PCM и `0 B` новых Git binaries. Provenance отклоняет protected/official/paid/credentialed/unknown content.
+- Унаследованный MK-006C local sync/verify подтвердил primary и отдельный backup `2/2`, exact checksums и `0` unexpected heavy files; roots остаются ignored и не раскрываются.
+- Focused typecheck и расширенный web/contract набор прошли: `22` test files / `108` tests. Mac Mini Chrome host smoke прошёл entry → four-fighter select → lobby → waiting Broken Meridian; fallback не активирован. Dev-only Vite pre-bundling reload исключается из финального production preview.
+- На этом промежуточном implementation checkpoint direct physical MacBook Chrome и explicit Owner
+  verdict ещё не были записаны; финальные remediation/acceptance записи ниже supersede этот gate.
+
+### Current stop
+
+- Stable production server/client запущены на Mac Mini; localhost и LAN preview используют exact
+  working-tree build `mk006d-review-b1f0e6a`.
+- Финальный automated run на Mac Mini Chrome/WebGPU и физическом Windows laptop Edge/WebGL2 прошёл:
+  полный best-of-three, 42 совпавших authoritative events, all-four preview/pair/mirror, rematch,
+  reconnect, return, fallback, audio/VFX и performance hard gate.
+- Strict evidence `tests/evidence/mk006d-2026-08-02.json` на этом checkpoint ожидал direct physical
+  MacBook Chrome и прямой качественный Owner verdict; финальная запись ниже переводит его в `pass`.
+- До прохождения внешнего gate commit/push/PR/merge, Railway, Cloudflare и deployment не выполнялись.
+
+## 2026-08-02 — MK-006D Owner audio remediation
+
+- Owner принял mechanics (movement/camera/arena/basic combat/match flow), но отклонил audio из-за
+  hiss и продолжающегося Windows playback после закрытия видимого окна/вкладки.
+- Root cause: `arena.ambient` был бесконечным noise-mixed source (`noiseMix: 0.18`), жил в App-owned
+  engine после scene/lobby exit, а явных `pagehide`/`beforeunload` teardown paths не было.
+- Audio `1.1.0` удаляет noise и выбирает разрешённый Owner safe fallback: zero-gain, non-looping
+  silence без ambient source и без заявления, что шум является музыкой/атмосферой.
+- Engine теперь владеет source/gain/ended-listener records, снимает listeners, stop/disconnect всех
+  источников, disconnect bus gains и закрывает AudioContext. Покрыты lobby, disconnect, scene/App
+  teardown, visibility pause, `pagehide`, `beforeunload`, reconnect/rematch/re-entry dedupe.
+- Lifecycle telemetry/tests покрывают start/pause/resume/stop/dispose, active/ambient source count и
+  duplicate loop attempts. Focused Web typecheck и `20/20` tests прошли; полный suite — `40` files /
+  `178` tests, format/lint/typecheck/build/asset validation и `git diff --check` — также прошёл.
+- Stable production preview `mk006d-audio-fix-20260802` перезапущен на Mac Mini; live/ready и LAN
+  HTTP прошли локально и с физического Windows laptop. Сервисы оставлены запущенными для Owner
+  audio retest.
+- Models/animations/arena не менялись; их дальнейший visual polish сохранён carry-over. На момент
+  remediation commit/push/PR/merge и deployment не выполнялись; последующий Owner verdict записан
+  ниже.
+
+## 2026-08-02 — MK-006D Accepted / Frozen
+
+- Owner завершил direct physical MacBook Chrome + Windows Edge/Chrome audio retest: hiss исчез,
+  silence fallback принят, combat SFX сохранены, lobby/tab/window teardown останавливает звук, а
+  reconnect/rematch/re-entry не создаёт duplicate loop.
+- Финальный verdict: `Accepted / Frozen — Ready to Commit`; publication cycle разрешён без изменения
+  принятого функционального scope.
+- Явный carry-over: fighter models/silhouettes требуют дальнейшей visual refinement;
+  locomotion/attack/hit animations требуют polish; Broken Meridian arena art остаётся ранним
+  baseline; полноценный лёгкий original music loop будет добавлен позже вместо принятой тишины.
+- Railway, cloud storage migration, Cloudflare и deployment остаются вне ALE-347.

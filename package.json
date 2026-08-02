@@ -12,8 +12,8 @@
     "build": "pnpm -r --if-present build",
     "build:packages": "pnpm --filter './packages/**' -r build",
     "dev": "pnpm build:packages && concurrently --kill-others-on-fail --names server,web 'pnpm --filter @mk/game-server dev' 'pnpm --filter @mk/web dev -- --host 0.0.0.0'",
-    "format": "prettier --write package.json pnpm-workspace.yaml tsconfig.base.json eslint.config.mjs vitest.config.ts '.specify/feature.json' 'apps/**/*.{ts,tsx,css,html,json}' 'packages/**/*.{ts,tsx,json}' 'tests/**/*.{ts,tsx,md,cjs}' 'tools/**/*.{mjs,md,json}' 'assets/**/*.json' 'specs/003-primitive-network-slice/**/*.md' 'specs/004-playable-combat/**/*.md' 'specs/005-test-fighter-pipeline/**/*.md' 'specs/006-roster-quality-fighter/**/*.md' 'specs/007-camera-roster-mvp/**/*.md'",
-    "format:check": "prettier --check package.json pnpm-workspace.yaml tsconfig.base.json eslint.config.mjs vitest.config.ts '.specify/feature.json' 'apps/**/*.{ts,tsx,css,html,json}' 'packages/**/*.{ts,tsx,json}' 'tests/**/*.{ts,tsx,md,cjs}' 'tools/**/*.{mjs,md,json}' 'assets/**/*.json' 'specs/003-primitive-network-slice/**/*.md' 'specs/004-playable-combat/**/*.md' 'specs/005-test-fighter-pipeline/**/*.md' 'specs/006-roster-quality-fighter/**/*.md' 'specs/007-camera-roster-mvp/**/*.md'",
+    "format": "prettier --write package.json pnpm-workspace.yaml tsconfig.base.json eslint.config.mjs vitest.config.ts '.specify/feature.json' 'apps/**/*.{ts,tsx,css,html,json}' 'packages/**/*.{ts,tsx,json}' 'tests/**/*.{ts,tsx,md,cjs}' 'tools/**/*.{mjs,md,json}' 'assets/**/*.json' 'specs/003-primitive-network-slice/**/*.md' 'specs/004-playable-combat/**/*.md' 'specs/005-test-fighter-pipeline/**/*.md' 'specs/006-roster-quality-fighter/**/*.md' 'specs/007-camera-roster-mvp/**/*.md' 'specs/008-local-mvp-polish/**/*.md'",
+    "format:check": "prettier --check package.json pnpm-workspace.yaml tsconfig.base.json eslint.config.mjs vitest.config.ts '.specify/feature.json' 'apps/**/*.{ts,tsx,css,html,json}' 'packages/**/*.{ts,tsx,json}' 'tests/**/*.{ts,tsx,md,cjs}' 'tools/**/*.{mjs,md,json}' 'assets/**/*.json' 'specs/003-primitive-network-slice/**/*.md' 'specs/004-playable-combat/**/*.md' 'specs/005-test-fighter-pipeline/**/*.md' 'specs/006-roster-quality-fighter/**/*.md' 'specs/007-camera-roster-mvp/**/*.md' 'specs/008-local-mvp-polish/**/*.md'",
     "lint": "eslint .",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm build:packages && vitest run",
@@ -27,7 +27,8 @@
     "asset:fighter:prototype:validate": "node tools/assets/validate-fighter-assets.mjs",
     "asset:roster:validate": "vitest run tests/contract/roster-assets.test.ts apps/web/tests/roster-definition.test.ts apps/web/tests/fighter-silhouette.test.ts apps/web/tests/character-select.test.ts",
     "asset:roster:local:sync": "node tools/assets/verify-local-roster-assets.mjs --sync",
-    "asset:roster:local:verify": "node tools/assets/verify-local-roster-assets.mjs"
+    "asset:roster:local:verify": "node tools/assets/verify-local-roster-assets.mjs",
+    "asset:mvp:validate": "node tools/assets/validate-mvp-assets.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

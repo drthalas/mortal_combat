@@ -1,0 +1,19 @@
+{
+  "schemaVersion": "mk006d-provenance-v1",
+  "provenanceId": "mk006d-audio-package",
+  "assetId": "broken-meridian-original-audio",
+  "author": "Mortal Combat project",
+  "creationMethod": "Original deterministic tonal/transient recipes rendered locally by mk006d-pcm-v1; arena ambience uses an explicit zero-gain silence fallback",
+  "license": "Project-owned; redistribution with this repository is permitted",
+  "redistributionAllowed": true,
+  "officialExtractedAssets": false,
+  "paidOrCredentialedServices": false,
+  "externalContentAssets": false,
+  "encodedBinaryBytes": 0,
+  "canonicalFormat": "mono signed Int16 little-endian PCM at 22050 Hz",
+  "sourcePaths": [
+    "apps/web/public/assets/audio/mk006d-audio.json",
+    "apps/web/src/audio/audio-synthesis.ts"
+  ],
+  "fallback": "silence"
+}

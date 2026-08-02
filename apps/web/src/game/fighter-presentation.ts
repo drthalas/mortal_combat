@@ -16,6 +16,8 @@ import type {
   FighterVariant,
   FighterVariantMarker,
 } from './fighter-definition.js';
+import type { PresentationDefinition, PresentationRole } from './presentation-definition.js';
+import { PresentationIdentityLedger, type PresentationIdentity } from './presentation-event-map.js';
 
 export interface PresentationCueIdentity {
   readonly semantic: FighterPresentationCue['semantic'];
@@ -149,7 +151,14 @@ export class BoundedCameraShake {
 }
 
 export interface PresentationInstruction {
-  readonly effect: 'hit-spark' | 'block-ring';
+  readonly effect:
+    | 'hit-spark'
+    | 'block-ring'
+    | 'guard-break'
+    | 'floor-pulse'
+    | 'meridian-sweep'
+    | 'terminal-burst'
+    | 'result-ring';
   readonly hitStopMs: number;
   readonly shakeMeters: number;
   readonly shakeMs: number;
@@ -168,6 +177,15 @@ export function presentationInstruction(
       shakeMeters: Math.min(0.04, profile.maxCameraShakeMeters),
       shakeMs: Math.min(60, profile.maxCameraShakeMs),
       audioCueId: profile.audioHooks.blocked,
+    };
+  }
+  if (cue.semantic === 'guardBreakHit') {
+    return {
+      effect: 'guard-break',
+      hitStopMs: Math.min(58, profile.maxHitStopMs),
+      shakeMeters: Math.min(0.06, profile.maxCameraShakeMeters),
+      shakeMs: Math.min(80, profile.maxCameraShakeMs),
+      audioCueId: 'impact.guard-break',
     };
   }
   const heavy = cue.attack === 'heavy';
@@ -204,6 +222,9 @@ export interface FighterPresentationTelemetry {
   readonly cameraShakeEnabled: boolean;
   readonly audioHooksSeen: readonly string[];
   readonly markerCount: number;
+  readonly authoritativeCueIds: readonly string[];
+  readonly activeEffects: number;
+  readonly maxConcurrentEffects: number;
 }
 
 function emissiveMaterial(name: string, color: Color3, scene: Scene): StandardMaterial {
@@ -217,17 +238,22 @@ function emissiveMaterial(name: string, color: Color3, scene: Scene): StandardMa
 
 export class FighterPresentationSystem {
   private readonly ledger = new PresentationCueLedger();
+  private readonly identityLedger = new PresentationIdentityLedger();
   private readonly shake: BoundedCameraShake;
   private readonly markers = new Map<string, VariantMarker>();
   private readonly effects = new Set<ActiveEffect>();
   private readonly audioHooks = new Set<string>();
   private emittedCues = 0;
   private maximumHitStopMs = 0;
+  private maximumConcurrentEffects = 0;
+  private readonly authoritativeCueIds = new Set<string>();
 
   public constructor(
     private readonly scene: Scene,
     private readonly profile: FighterPresentationProfile,
     cameraShakeEnabled: boolean,
+    private readonly definition?: PresentationDefinition,
+    private readonly audioSink?: (audioCueId: string, identity: PresentationIdentity) => void,
   ) {
     this.shake = new BoundedCameraShake(
       profile.maxCameraShakeMeters,
@@ -247,6 +273,9 @@ export class FighterPresentationSystem {
       cameraShakeEnabled: this.shake.isEnabled,
       audioHooksSeen: [...this.audioHooks].sort(),
       markerCount: this.markers.size,
+      authoritativeCueIds: [...this.authoritativeCueIds].sort(),
+      activeEffects: this.effects.size,
+      maxConcurrentEffects: this.maximumConcurrentEffects,
     };
   }
 
@@ -338,6 +367,58 @@ export class FighterPresentationSystem {
     this.createEffect(instruction.effect, new Vector3(x, 1.15, z), nowMs);
   }
 
+  public processIdentity(
+    identity: PresentationIdentity,
+    participants: ReadonlyMap<string, RenderParticipant>,
+    controllers: ReadonlyMap<string, FighterAnimationController>,
+    nowMs: number,
+  ): void {
+    if (!this.identityLedger.accept(identity)) return;
+    const cue = this.definition?.cues[identity.role];
+    if (cue === undefined) return;
+    this.authoritativeCueIds.add(identity.key);
+    if (identity.role === 'reset') {
+      this.clearEffects();
+      return;
+    }
+    this.emittedCues += 1;
+    this.maximumHitStopMs = Math.max(this.maximumHitStopMs, cue.hitStopMs);
+    if (cue.audioId !== null) {
+      this.audioHooks.add(cue.audioId);
+      this.audioSink?.(cue.audioId, identity);
+    }
+    const controller =
+      identity.subjectParticipantId === undefined
+        ? undefined
+        : controllers.get(identity.subjectParticipantId);
+    controller?.holdVisuals(cue.hitStopMs, nowMs);
+    const seed = [...identity.key].reduce((value, character) => value + character.charCodeAt(0), 0);
+    this.shake.trigger(cue.shakeMeters, cue.shakeMs, nowMs, seed);
+    const subject =
+      identity.subjectParticipantId === undefined
+        ? undefined
+        : participants.get(identity.subjectParticipantId);
+    const actor =
+      identity.actorParticipantId === undefined
+        ? undefined
+        : participants.get(identity.actorParticipantId);
+    const position =
+      subject === undefined
+        ? new Vector3(0, 0.08, 0)
+        : new Vector3(
+            actor === undefined ? subject.position.x : (actor.position.x + subject.position.x) / 2,
+            1.15,
+            actor === undefined ? subject.position.z : (actor.position.z + subject.position.z) / 2,
+          );
+    this.createEffect(
+      this.effectForRole(identity.role),
+      position,
+      nowMs,
+      cue.lifetimeMs,
+      identity.accent,
+    );
+  }
+
   public update(nowMs: number): void {
     for (const effect of this.effects) {
       const progress = Math.min(1, Math.max(0, (nowMs - effect.startedAtMs) / effect.durationMs));
@@ -364,51 +445,122 @@ export class FighterPresentationSystem {
     this.clearEffects();
     for (const participantId of [...this.markers.keys()]) this.removeParticipant(participantId);
     this.ledger.clear();
+    this.identityLedger.clear();
   }
 
   private createEffect(
     kind: PresentationInstruction['effect'],
     position: Vector3,
     nowMs: number,
+    durationMs = this.profile.effectLifetimeMs,
+    accent?: PresentationIdentity['accent'],
   ): void {
+    if (durationMs <= 0) return;
+    while (this.effects.size >= (this.definition?.budgets.maxConcurrentEffects ?? 8)) {
+      const oldest = [...this.effects].sort(
+        (left, right) => left.startedAtMs - right.startedAtMs,
+      )[0];
+      if (oldest === undefined) break;
+      oldest.root.dispose();
+      for (const material of oldest.materials) material.dispose();
+      this.effects.delete(oldest);
+    }
     const root = new TransformNode(`combat-cue-${this.emittedCues}`, this.scene);
     root.position.copyFrom(position);
     const meshes: AbstractMesh[] = [];
     const materials: StandardMaterial[] = [];
-    if (kind === 'block-ring') {
+    const accentColor =
+      accent === 'frost'
+        ? new Color3(0.36, 0.9, 1)
+        : accent === 'flame'
+          ? new Color3(1, 0.34, 0.08)
+          : accent === 'storm'
+            ? new Color3(0.66, 0.48, 1)
+            : accent === 'blade'
+              ? new Color3(1, 0.86, 0.48)
+              : new Color3(1, 0.7, 0.22);
+    if (kind === 'block-ring' || kind === 'guard-break' || kind === 'result-ring') {
       const material = emissiveMaterial(
         `block-cue-material-${this.emittedCues}`,
-        new Color3(0.4, 0.9, 1),
+        kind === 'guard-break'
+          ? new Color3(1, 0.34, 0.18)
+          : kind === 'result-ring'
+            ? new Color3(0.34, 0.52, 0.72)
+            : new Color3(0.4, 0.9, 1),
         this.scene,
       );
-      const ring = MeshBuilder.CreateTorus(
-        `block-cue-${this.emittedCues}`,
-        { diameter: 0.46, thickness: 0.035, tessellation: 20 },
+      const ringCount = kind === 'guard-break' ? 3 : 1;
+      for (let index = 0; index < ringCount; index += 1) {
+        const ring = MeshBuilder.CreateTorus(
+          `block-cue-${this.emittedCues}-${index}`,
+          {
+            diameter: kind === 'result-ring' ? 4.8 : 0.46 + index * 0.12,
+            thickness: kind === 'result-ring' ? 0.06 : 0.035,
+            tessellation: 20,
+          },
+          this.scene,
+        );
+        ring.parent = root;
+        ring.rotation.x = Math.PI / 2;
+        ring.rotation.z = kind === 'guard-break' ? index * 0.42 : 0;
+        ring.material = material;
+        meshes.push(ring);
+      }
+      materials.push(material);
+    } else if (kind === 'floor-pulse') {
+      root.position.y = 0.045;
+      const material = emissiveMaterial(
+        `floor-pulse-material-${this.emittedCues}`,
+        new Color3(0.12, 0.42, 0.62),
         this.scene,
       );
-      ring.parent = root;
-      ring.rotation.x = Math.PI / 2;
-      ring.material = material;
-      meshes.push(ring);
+      const pulse = MeshBuilder.CreateTorus(
+        `floor-pulse-${this.emittedCues}`,
+        { diameter: 3.2, thickness: 0.045, tessellation: 36 },
+        this.scene,
+      );
+      pulse.parent = root;
+      pulse.material = material;
+      meshes.push(pulse);
+      materials.push(material);
+    } else if (kind === 'meridian-sweep') {
+      root.position.y = 0.06;
+      const material = emissiveMaterial(
+        `fight-sweep-material-${this.emittedCues}`,
+        new Color3(0.18, 0.72, 0.88),
+        this.scene,
+      );
+      const sweep = MeshBuilder.CreateBox(
+        `fight-sweep-${this.emittedCues}`,
+        { width: 0.08, height: 0.03, depth: 8.8 },
+        this.scene,
+      );
+      sweep.parent = root;
+      sweep.material = material;
+      meshes.push(sweep);
       materials.push(material);
     } else {
       const material = emissiveMaterial(
         `hit-cue-material-${this.emittedCues}`,
-        new Color3(1, 0.7, 0.22),
+        accentColor,
         this.scene,
       );
       const core = MeshBuilder.CreateSphere(
         `hit-cue-core-${this.emittedCues}`,
-        { diameter: 0.13, segments: 8 },
+        { diameter: kind === 'terminal-burst' ? 0.28 : 0.13, segments: 8 },
         this.scene,
       );
       core.parent = root;
       core.material = material;
       meshes.push(core);
-      for (let index = 0; index < 3; index += 1) {
+      for (let index = 0; index < (kind === 'terminal-burst' ? 6 : 3); index += 1) {
         const ray = MeshBuilder.CreateBox(
           `hit-cue-ray-${this.emittedCues}-${index}`,
-          { width: 0.44, height: 0.025, depth: 0.025 },
+          {
+            width: kind === 'terminal-burst' ? 0.82 : 0.44,
+            height: 0.025,
+            depth: 0.025,
+          },
           this.scene,
         );
         ray.parent = root;
@@ -423,8 +575,33 @@ export class FighterPresentationSystem {
       meshes,
       materials,
       startedAtMs: nowMs,
-      durationMs: this.profile.effectLifetimeMs,
+      durationMs,
     });
+    this.maximumConcurrentEffects = Math.max(this.maximumConcurrentEffects, this.effects.size);
+  }
+
+  private effectForRole(role: PresentationRole): PresentationInstruction['effect'] {
+    switch (role) {
+      case 'impact-light':
+      case 'impact-heavy':
+        return 'hit-spark';
+      case 'block':
+        return 'block-ring';
+      case 'guard-break':
+        return 'guard-break';
+      case 'countdown':
+        return 'floor-pulse';
+      case 'fight':
+        return 'meridian-sweep';
+      case 'ko':
+        return 'terminal-burst';
+      case 'round-result':
+      case 'victory':
+      case 'defeat':
+        return 'result-ring';
+      case 'reset':
+        return 'result-ring';
+    }
   }
 
   private clearEffects(): void {

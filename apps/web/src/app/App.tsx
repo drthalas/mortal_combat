@@ -3,6 +3,15 @@ import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { RoomSummary, ServerMessage } from '@mk/protocol';
 
 import { CharacterSelectView } from './CharacterSelectView.js';
+import { AudioEngine } from '../audio/audio-engine.js';
+import { installAudioPageLifecycle } from '../audio/audio-lifecycle.js';
+import {
+  AUDIO_SETTINGS_STORAGE_KEY,
+  decodeAudioSettings,
+  loadAudioDefinition,
+  type AudioCueId,
+  type AudioSettings,
+} from '../audio/audio-definition.js';
 import {
   CHARACTER_SELECTION_STORAGE_KEY,
   characterSelectReducer,
@@ -40,6 +49,8 @@ interface MatchViewProps {
   readonly connectionStatus: ConnectionStatus;
   readonly latency: number;
   readonly revision: number;
+  readonly audioProvider: () => AudioEngine | undefined;
+  readonly playUiAudio: (cueId: AudioCueId) => void;
 }
 
 interface MovementDebugTelemetry {
@@ -102,6 +113,14 @@ function readCharacterSelectionPreference() {
   }
 }
 
+function readAudioSettingsPreference(): AudioSettings {
+  try {
+    return decodeAudioSettings(window.localStorage.getItem(AUDIO_SETTINGS_STORAGE_KEY));
+  } catch {
+    return decodeAudioSettings(null);
+  }
+}
+
 function isEditableTarget(target: EventTarget | null): boolean {
   return (
     target instanceof HTMLElement &&
@@ -109,7 +128,15 @@ function isEditableTarget(target: EventTarget | null): boolean {
   );
 }
 
-function MatchView({ client, replica, connectionStatus, latency, revision }: MatchViewProps) {
+function MatchView({
+  client,
+  replica,
+  connectionStatus,
+  latency,
+  revision,
+  audioProvider,
+  playUiAudio,
+}: MatchViewProps) {
   void revision;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<PrimitiveScene | undefined>(undefined);
@@ -140,6 +167,8 @@ function MatchView({ client, replica, connectionStatus, latency, revision }: Mat
       replica.config.camera.maxSensitivity,
     ),
   );
+  const [audioSettings, setAudioSettings] = useState(readAudioSettingsPreference);
+  const initialAudioSettings = useRef(audioSettings);
   const cameraSensitivityRef = useRef(cameraSensitivity);
 
   useEffect(() => {
@@ -152,6 +181,15 @@ function MatchView({ client, replica, connectionStatus, latency, revision }: Mat
           canvas,
           replica.localParticipantId,
           () => replica.renderParticipants(Date.now()),
+          () => ({
+            matchId: replica.roomId,
+            match: replica.match,
+            serverTick: replica.serverTick,
+            tickRate: replica.config.tickRate,
+            events: replica.drainPresentationEvents(),
+            participants: replica.authoritativeParticipants(),
+          }),
+          audioProvider,
           replica.config.arenaHalfWidth,
           replica.config.arenaHalfDepth,
           replica.config.camera,
@@ -165,6 +203,7 @@ function MatchView({ client, replica, connectionStatus, latency, revision }: Mat
           return;
         }
         sceneRef.current = scene;
+        scene.setAudioSettings(initialAudioSettings.current);
         setGraphicsPath(scene.graphicsPath);
       })
       .catch((error: unknown) =>
@@ -174,7 +213,7 @@ function MatchView({ client, replica, connectionStatus, latency, revision }: Mat
       disposed = true;
       sceneRef.current?.dispose();
     };
-  }, [replica]);
+  }, [audioProvider, replica]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -255,6 +294,7 @@ function MatchView({ client, replica, connectionStatus, latency, revision }: Mat
     };
     const requestPointerLock = (): void => {
       if (document.pointerLockElement === canvas) return;
+      void sceneRef.current?.unlockAudio();
       const effects = applyPointerLockEvent({ type: 'primary_down' });
       if (effects.requestCapture !== true) return;
       try {
@@ -495,10 +535,28 @@ function MatchView({ client, replica, connectionStatus, latency, revision }: Mat
       // The in-memory preference remains effective when storage is unavailable.
     }
   };
+  const updateAudioSettings = (next: AudioSettings): void => {
+    setAudioSettings(next);
+    sceneRef.current?.setAudioSettings(next);
+    try {
+      window.localStorage.setItem(AUDIO_SETTINGS_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // The in-memory preference remains effective when storage is unavailable.
+    }
+  };
+  const sceneReady =
+    graphicsPath !== undefined && fighterAsset !== undefined && fighterAsset.status !== 'loading';
 
   return (
     <main className={`match-shell fighting-shell pointer-${pointerLockState.phase}`}>
       <canvas ref={canvasRef} className="game-canvas" aria-label="Сетевая 3D-арена" />
+      {!sceneReady && graphicsError.length === 0 && (
+        <section className="arena-loading-overlay" data-testid="arena-readiness" aria-live="polite">
+          <div className="loader" />
+          <strong>Подготавливаем Broken Meridian</strong>
+          <small>Проверяем arena, fighters и presentation package…</small>
+        </section>
+      )}
       {pointerLockState.phase !== 'captured' && (
         <section className="pointer-lock-prompt" aria-live="polite">
           <button
@@ -569,7 +627,8 @@ function MatchView({ client, replica, connectionStatus, latency, revision }: Mat
           <small>{match.suddenDeath ? 'SUDDEN DEATH' : match.phase.replace('_', ' ')}</small>
         </div>
       </section>
-      <section className="match-telemetry" aria-label="Состояние соединения">
+      <details className="match-telemetry" aria-label="Состояние соединения">
+        <summary>Runtime diagnostics</summary>
         <span>
           <i className={`status-dot status-${connectionStatus}`} />
           {connectionStatus === 'connected' ? 'ONLINE' : 'RECONNECTING'}
@@ -604,6 +663,33 @@ function MatchView({ client, replica, connectionStatus, latency, revision }: Mat
           {fighterAsset?.assetId ?? 'kestrel-vale'}@{fighterAsset?.assetVersion ?? 'pending'}
           {' · '}ROSTER {fighterAsset?.rosterVersion ?? 'pending'}
         </span>
+        <span data-testid="arena-runtime-metrics">
+          ARENA {fighterAsset?.arena.status.toUpperCase() ?? 'LOADING'} ·{' '}
+          {fighterAsset?.arena.arenaId ?? 'broken-meridian'}@
+          {fighterAsset?.arena.version ?? 'pending'}
+          {' · '}MESH {fighterAsset?.arena.meshCount ?? 0} · MAT{' '}
+          {fighterAsset?.arena.materialCount ?? 0} · TRI{' '}
+          {fighterAsset?.arena.approximateTriangles ?? 0}
+        </span>
+        <span data-testid="audio-runtime-metrics">
+          AUDIO {fighterAsset?.audio?.state.toUpperCase() ?? 'LOADING'} · PLAY{' '}
+          {fighterAsset?.audio?.played ?? 0} · SUP {fighterAsset?.audio?.suppressedDuplicates ?? 0}{' '}
+          · FAIL {fighterAsset?.audio?.failedCues ?? 0} · SRC{' '}
+          {fighterAsset?.audio?.activeVoices ?? 0} · AMB{' '}
+          {fighterAsset?.audio?.ambientState.toUpperCase() ?? 'STOPPED'} · START{' '}
+          {fighterAsset?.audio?.ambientStarts ?? 0} · PAUSE{' '}
+          {fighterAsset?.audio?.ambientPauses ?? 0} · RESUME{' '}
+          {fighterAsset?.audio?.ambientResumes ?? 0} · STOP {fighterAsset?.audio?.ambientStops ?? 0}{' '}
+          · DISPOSE {fighterAsset?.audio?.disposals ?? 0} · DUPLOOP{' '}
+          {fighterAsset?.audio?.duplicateAmbientStarts ?? 0}
+        </span>
+        <span data-testid="frame-performance-metrics">
+          FRAME MED {fighterAsset?.performance.medianFps.toFixed(1) ?? '0.0'} FPS · MIN{' '}
+          {fighterAsset?.performance.minimumFps.toFixed(1) ?? '0.0'} FPS · P95{' '}
+          {fighterAsset?.performance.frameTimeP95Ms.toFixed(1) ?? '0.0'} MS · P99{' '}
+          {fighterAsset?.performance.frameTimeP99Ms.toFixed(1) ?? '0.0'} MS · SUB30{' '}
+          {fighterAsset?.performance.longestBelow30Ms.toFixed(0) ?? '0'} MS
+        </span>
         <span data-testid="fighter-asset-loads">
           LOAD {fighterAsset?.loadCount ?? 0} · FETCH {fighterAsset?.fetchCount ?? 0} · INST{' '}
           {fighterAsset?.instanceCount ?? 0}
@@ -631,12 +717,15 @@ function MatchView({ client, replica, connectionStatus, latency, revision }: Mat
         </span>
         <span data-testid="fighter-presentation-hooks">
           AUDIO {fighterAsset?.presentation?.audioHooksSeen.join(',') || 'none'} · MARKERS{' '}
-          {fighterAsset?.presentation?.markerCount ?? 0} · {fighterAsset?.renderer ?? 'RENDERER'}
+          {fighterAsset?.presentation?.markerCount ?? 0} · IDS{' '}
+          {fighterAsset?.presentation?.authoritativeCueIds.join(',') || 'none'} · FX{' '}
+          {fighterAsset?.presentation?.maxConcurrentEffects ?? 0} ·{' '}
+          {fighterAsset?.renderer ?? 'RENDERER'}
         </span>
         {fighterAsset?.error !== undefined && (
           <span data-testid="fighter-asset-error">{fighterAsset.error}</span>
         )}
-      </section>
+      </details>
       {import.meta.env.DEV && (
         <section className="dev-control-telemetry" data-testid="dev-control-telemetry">
           <strong>MK-006C CONTROL DEV</strong>
@@ -708,10 +797,72 @@ function MatchView({ client, replica, connectionStatus, latency, revision }: Mat
           >
             Camera shake: {cameraShakeEnabled ? 'ON' : 'OFF'}
           </button>
-          <button type="button" className="secondary" onClick={() => client.forceReconnect()}>
+          <label className="audio-volume-control">
+            Master {Math.round(audioSettings.master * 100)}
+            <input
+              type="range"
+              min="0"
+              max="1"
+              step="0.05"
+              value={audioSettings.master}
+              onChange={(event) =>
+                updateAudioSettings({ ...audioSettings, master: Number(event.target.value) })
+              }
+            />
+          </label>
+          <label className="audio-volume-control">
+            Music {Math.round(audioSettings.music * 100)}
+            <input
+              type="range"
+              min="0"
+              max="1"
+              step="0.05"
+              value={audioSettings.music}
+              onChange={(event) =>
+                updateAudioSettings({ ...audioSettings, music: Number(event.target.value) })
+              }
+            />
+          </label>
+          <label className="audio-volume-control">
+            SFX {Math.round(audioSettings.sfx * 100)}
+            <input
+              type="range"
+              min="0"
+              max="1"
+              step="0.05"
+              value={audioSettings.sfx}
+              onChange={(event) =>
+                updateAudioSettings({ ...audioSettings, sfx: Number(event.target.value) })
+              }
+            />
+          </label>
+          <button
+            type="button"
+            className="secondary audio-mute-toggle"
+            data-testid="audio-mute-toggle"
+            aria-pressed={audioSettings.muted}
+            onClick={() => updateAudioSettings({ ...audioSettings, muted: !audioSettings.muted })}
+          >
+            Audio: {audioSettings.muted ? 'MUTED' : 'ON'}
+          </button>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => {
+              playUiAudio('ui.navigate');
+              client.forceReconnect();
+            }}
+          >
             Проверить переподключение
           </button>
-          <button type="button" className="danger" onClick={() => client.leaveRoom()}>
+          <button
+            type="button"
+            className="danger"
+            onClick={() => {
+              audioProvider()?.stopAll('return-to-lobby');
+              client.leaveRoom();
+            }}
+          >
             Вернуться в lobby
           </button>
         </div>
@@ -736,10 +887,23 @@ function MatchView({ client, replica, connectionStatus, latency, revision }: Mat
           </h2>
           {match.phase === 'match_result' && (
             <div>
-              <button type="button" onClick={() => client.requestRematch()}>
+              <button
+                type="button"
+                onClick={() => {
+                  playUiAudio('ui.confirm');
+                  client.requestRematch();
+                }}
+              >
                 Реванш
               </button>
-              <button type="button" className="secondary" onClick={() => client.leaveRoom()}>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => {
+                  audioProvider()?.stopAll('return-to-lobby');
+                  client.leaveRoom();
+                }}
+              >
                 Вернуться в lobby
               </button>
             </div>
@@ -765,6 +929,43 @@ export function App() {
   const [selection, dispatchSelection] = useReducer(characterSelectReducer, undefined, () =>
     initialCharacterSelectState(readCharacterSelectionPreference()),
   );
+  const audioEngineRef = useRef<AudioEngine | undefined>(undefined);
+  const uiAudioSequenceRef = useRef(0);
+  const audioProvider = useMemo(() => () => audioEngineRef.current, []);
+
+  useEffect(() => {
+    let active = true;
+    void loadAudioDefinition()
+      .then((definition) => {
+        if (active) audioEngineRef.current = new AudioEngine(definition);
+      })
+      .catch(() => {
+        // UI and gameplay remain complete through the documented silence fallback.
+      });
+    return () => {
+      active = false;
+      void audioEngineRef.current?.dispose('app-unmount');
+      audioEngineRef.current = undefined;
+    };
+  }, []);
+
+  useEffect(() => installAudioPageLifecycle(audioProvider), [audioProvider]);
+
+  useEffect(() => {
+    if (status === 'reconnecting' || status === 'closed') {
+      audioEngineRef.current?.stopAll(`network-${status}`);
+    }
+  }, [status]);
+
+  const playUiAudio = (cueId: AudioCueId): void => {
+    const audio = audioEngineRef.current;
+    if (audio === undefined) return;
+    uiAudioSequenceRef.current += 1;
+    const identity = `ui:${cueId}:${uiAudioSequenceRef.current}`;
+    void audio.unlock().then((unlocked) => {
+      if (unlocked) audio.play(cueId, identity);
+    });
+  };
 
   const client = useMemo(
     () =>
@@ -824,6 +1025,7 @@ export function App() {
               setRevision((current) => current + 1);
               break;
             case 'room_closed':
+              audioEngineRef.current?.stopAll('room-closed');
               setReplica(undefined);
               dispatchSelection({ type: 'return_to_select' });
               setScreen('select');
@@ -883,6 +1085,8 @@ export function App() {
         connectionStatus={status}
         latency={latency}
         revision={revision}
+        audioProvider={audioProvider}
+        playUiAudio={playUiAudio}
       />
     );
   }
@@ -894,6 +1098,7 @@ export function App() {
       return;
     }
     setError('');
+    playUiAudio('ui.confirm');
     client.connect(normalized);
   };
 
@@ -907,19 +1112,21 @@ export function App() {
   const createRoom = (): void => {
     if (selection.confirmed === undefined) return;
     dispatchSelection({ type: 'submit' });
+    playUiAudio('ui.confirm');
     client.createRoom(selection.confirmed);
   };
 
   const joinRoom = (roomId: string): void => {
     if (selection.confirmed === undefined) return;
     dispatchSelection({ type: 'submit' });
+    playUiAudio('ui.confirm');
     client.joinRoom(roomId, selection.confirmed);
   };
 
   return (
     <main className="app-shell fighting-shell">
       <header className="brand-block">
-        <span className="eyebrow">MK-006C · FOUR-FIGHTER ROSTER</span>
+        <span className="eyebrow">MK-006D · BROKEN MERIDIAN LOCAL MVP</span>
         <h1>Mortal Combat</h1>
         <p>Original Roster // Authoritative Duel Protocol</p>
       </header>
@@ -950,6 +1157,7 @@ export function App() {
           state={selection}
           dispatch={dispatchSelection}
           onContinue={goToLobby}
+          onAudioCue={playUiAudio}
         />
       )}
 
@@ -977,10 +1185,24 @@ export function App() {
             <button type="button" onClick={createRoom} disabled={selection.confirmed === undefined}>
               Создать игру
             </button>
-            <button type="button" className="secondary" onClick={() => client.listRooms()}>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => {
+                playUiAudio('ui.navigate');
+                client.listRooms();
+              }}
+            >
               Найти игру
             </button>
-            <button type="button" className="secondary" onClick={() => setScreen('select')}>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => {
+                playUiAudio('ui.cancel');
+                setScreen('select');
+              }}
+            >
               Изменить бойца
             </button>
           </div>
@@ -1017,7 +1239,14 @@ export function App() {
             {selection.confirmed?.fighterId} / {selection.confirmed?.paletteId} locked · комната
             открыта в «Найти игру».
           </p>
-          <button type="button" className="secondary" onClick={() => client.leaveRoom()}>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => {
+              audioEngineRef.current?.stopAll('cancel-waiting-room');
+              client.leaveRoom();
+            }}
+          >
             Отменить
           </button>
         </section>
