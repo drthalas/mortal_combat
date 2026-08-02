@@ -104,7 +104,22 @@
 - `apps/web/public/assets/fighters/kestrel-vale/` — exact runtime GLB and manifest
 - `tests/evidence/mk006b-2026-08-01.json` — safe physical Mac/WebGPU + Windows/WebGL2 evidence
 
-## Реализованные зоны MK-004/MK-005/MK-006A/MK-006B
+### Активная спецификация camera/control и local roster MVP
+
+- `specs/007-camera-roster-mvp/spec.md` — ALE-344 requirements и Owner control-gate clarifications
+- `specs/007-camera-roster-mvp/camera-controls.md` — Pointer Lock/WASD root cause, remediation и physical acceptance matrix
+- `specs/007-camera-roster-mvp/input-map.md` — Minecraft-style start/continue UX и desktop mappings
+- `specs/007-camera-roster-mvp/plan.md` — controls-first technical plan и принятые authority/storage границы
+- `specs/007-camera-roster-mvp/tasks.md` — выполненная implementation matrix, Owner acceptance и publication operations
+- `specs/007-camera-roster-mvp/roster-design.md` — четыре original local identities и bounded profile baseline
+- `specs/007-camera-roster-mvp/character-select.md` — confirm/create/find/join/mirror/reconnect/rematch lifecycle
+- `specs/007-camera-roster-mvp/local-asset-storage.md` — checksummed primary/backup policy без cloud transport
+- `specs/007-camera-roster-mvp/test-report.md` — final environment-classified Mac/WebGPU + physical Windows/WebGL2 evidence, acceptance и checks
+- `tests/evidence/mk006c-2026-08-01.json` — safe structured two-client record; manual-environment caveat lives in the report
+- `specs/007-camera-roster-mvp/traceability.md` — ALE-344 FR/SC/files → implementation/evidence status
+- `specs/007-camera-roster-mvp/known-limitations.md` — shared-source, Screen Sharing/CDP, warm-up и deferred-scope limitations
+
+## Реализованные зоны MK-004/MK-005/MK-006A/MK-006B/MK-006C
 
 MK-004 создал минимальные runtime-зоны primitive two-client slice; MK-005 развивает те же границы без смены стека:
 
@@ -119,4 +134,6 @@ MK-004 создал минимальные runtime-зоны primitive two-client
 - First roster-quality source/provenance/renders/evidence: `assets/fighters/kestrel-vale/`
 - Presentation-only fighter manifest/cache/animation/fallback: `apps/web/src/game/`
 
-Реализованы минимальный light/heavy/block 1×1 loop, оригинальный replaceable test-fighter pipeline и один original roster-quality fighter proof с 17 presentation states, двумя mirror variants и bounded feedback. Остальные три бойца, canonical roster mapping/kits, special moves, Energy, combos, production arena/content, full VFX/audio, persistence и Railway deployment по-прежнему не реализованы. Наличие runtime-путей не означает deployed architecture.
+Реализованы минимальный light/heavy/block 1×1 loop, оригинальный replaceable test-fighter pipeline, один roster-quality fighter proof и MK-006C local roster/select slice. MK-006C включает принятый exact-canvas Pointer Lock, relative-only mouse look, camera-relative W/S/A/D, captured combat mapping, bounded server attack-facing intent, velocity-driven animation remediation, четыре original definitions (Aster Rime, Kestrel Vale, Orun Coil, Sena Gale), две palettes, mirror markers, pre-room selection, bounded authoritative profiles и local primary/backup asset verifier.
+
+Четыре unique production source models, canonical first-family Railway content mapping/kits, special moves, Energy, combos, production arena/content, full VFX/audio, remote asset transport, persistence и Railway deployment по-прежнему не реализованы. Наличие runtime-путей не означает deployed architecture.

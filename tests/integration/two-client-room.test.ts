@@ -43,7 +43,11 @@ describe('two-client room flow', () => {
     const host = await identified(url, 'Host');
     const guest = await identified(url, 'Guest');
 
-    host.send({ v: PROTOCOL_VERSION, type: 'create_room', payload: {} });
+    host.send({
+      v: PROTOCOL_VERSION,
+      type: 'create_room',
+      payload: { fighterId: 'orun-coil', paletteId: 'alternate' },
+    });
     const room = (await host.next('room_joined')).payload.room;
     const waiting = await host.next('slice_started');
     expect(waiting.payload.snapshot.match.phase).toBe('waiting');
@@ -71,7 +75,7 @@ describe('two-client room flow', () => {
     guest.send({
       v: PROTOCOL_VERSION,
       type: 'join_room',
-      payload: { roomId: room.roomId },
+      payload: { roomId: room.roomId, fighterId: 'aster-rime', paletteId: 'primary' },
     });
     await guest.next('room_joined');
     const [hostStarted, guestStarted] = await Promise.all([

@@ -33,7 +33,11 @@ async function hello(url: string, name: string, reconnectClaim?: string) {
 async function activePair(url: string) {
   const first = await hello(url, 'A');
   const second = await hello(url, 'B');
-  first.client.send({ v: PROTOCOL_VERSION, type: 'create_room', payload: {} });
+  first.client.send({
+    v: PROTOCOL_VERSION,
+    type: 'create_room',
+    payload: { fighterId: 'kestrel-vale', paletteId: 'primary' },
+  });
   const room = (await first.client.next('room_joined')).payload.room;
   await first.client.next(
     'slice_started',
@@ -42,7 +46,7 @@ async function activePair(url: string) {
   second.client.send({
     v: PROTOCOL_VERSION,
     type: 'join_room',
-    payload: { roomId: room.roomId },
+    payload: { roomId: room.roomId, fighterId: 'sena-gale', paletteId: 'alternate' },
   });
   await second.client.next('room_joined');
   const [firstStarted, secondStarted] = await Promise.all([
@@ -167,7 +171,12 @@ describe('active-session reconnect', () => {
     first.client.send({
       v: PROTOCOL_VERSION,
       type: 'combat_command',
-      payload: { sequence: 1, clientTime: 1, action: 'light' },
+      payload: {
+        sequence: 1,
+        clientTime: 1,
+        action: 'light',
+        facing: { x: 1, z: 0 },
+      },
     });
     await first.client.next('snapshot', (message) =>
       message.payload.participants.some(
@@ -189,7 +198,12 @@ describe('active-session reconnect', () => {
     first.client.send({
       v: PROTOCOL_VERSION,
       type: 'combat_command',
-      payload: { sequence: 2, clientTime: 2, action: 'light' },
+      payload: {
+        sequence: 2,
+        clientTime: 2,
+        action: 'light',
+        facing: { x: 1, z: 0 },
+      },
     });
     const completed = await first.client.next(
       'snapshot',

@@ -1,11 +1,14 @@
 import { randomUUID } from 'node:crypto';
 
+import { defaultGameConfig, fighterProfileFor, type GameConfig } from '@mk/game-config';
+
 import type {
   CombatCommandMessage,
   CombatEvent,
   MatchSnapshot,
   ParticipantAction,
   ParticipantSnapshot,
+  FighterSelection,
   RoomDetail,
   RoomSummary,
 } from '@mk/protocol';
@@ -29,6 +32,8 @@ export interface MutableParticipant {
   readonly sessionId: string;
   readonly displayName: string;
   readonly avatar: 'amber' | 'cyan';
+  readonly fighterId: FighterSelection['fighterId'];
+  readonly paletteId: FighterSelection['paletteId'];
   position: { x: number; z: number };
   velocity: { x: number; z: number };
   facing: { x: number; z: number };
@@ -52,6 +57,7 @@ export interface MutableParticipant {
   health: number;
   guard: number;
   action: ParticipantAction;
+  attackFacingTarget?: { x: number; z: number };
   cooldownUntilTick: number;
   roundWins: number;
   rematchRequested: boolean;
@@ -88,7 +94,12 @@ export interface MutableRoom {
 export class RoomError extends Error {
   public constructor(
     message: string,
-    public readonly code: 'ROOM_NOT_FOUND' | 'ROOM_NOT_JOINABLE' | 'ROOM_FULL' | 'ALREADY_IN_ROOM',
+    public readonly code:
+      | 'ROOM_NOT_FOUND'
+      | 'ROOM_NOT_JOINABLE'
+      | 'ROOM_FULL'
+      | 'ALREADY_IN_ROOM'
+      | 'INVALID_SELECTION',
   ) {
     super(message);
     this.name = 'RoomError';
@@ -98,9 +109,12 @@ export class RoomError extends Error {
 export class RoomRegistry {
   private readonly rooms = new Map<string, MutableRoom>();
 
+  public constructor(private readonly config: GameConfig = defaultGameConfig) {}
+
   public create(
     identity: SessionIdentity,
-    now = Date.now(),
+    selectionOrNow: FighterSelection | number = Date.now(),
+    requestedNow = Date.now(),
   ): {
     room: MutableRoom;
     participant: MutableParticipant;
@@ -108,7 +122,12 @@ export class RoomRegistry {
     if (this.findBySession(identity.sessionId) !== undefined) {
       throw new RoomError('Session is already in a room', 'ALREADY_IN_ROOM');
     }
-    const participant = this.createParticipant(identity, 0);
+    const selection =
+      typeof selectionOrNow === 'number'
+        ? ({ fighterId: 'kestrel-vale', paletteId: 'primary' } as const)
+        : this.validateSelection(selectionOrNow);
+    const now = typeof selectionOrNow === 'number' ? selectionOrNow : requestedNow;
+    const participant = this.createParticipant(identity, 0, selection);
     const room: MutableRoom = {
       roomId: randomUUID(),
       creatorParticipantId: participant.participantId,
@@ -136,7 +155,8 @@ export class RoomRegistry {
   public join(
     roomId: string,
     identity: SessionIdentity,
-    now = Date.now(),
+    selectionOrNow: FighterSelection | number = Date.now(),
+    requestedNow = Date.now(),
   ): { room: MutableRoom; participant: MutableParticipant } {
     if (this.findBySession(identity.sessionId) !== undefined) {
       throw new RoomError('Session is already in a room', 'ALREADY_IN_ROOM');
@@ -149,7 +169,12 @@ export class RoomRegistry {
     if (room.participants.length >= room.capacity) {
       throw new RoomError('Room is full', 'ROOM_FULL');
     }
-    const participant = this.createParticipant(identity, 1);
+    const selection =
+      typeof selectionOrNow === 'number'
+        ? ({ fighterId: 'kestrel-vale', paletteId: 'primary' } as const)
+        : this.validateSelection(selectionOrNow);
+    const now = typeof selectionOrNow === 'number' ? selectionOrNow : requestedNow;
+    const participant = this.createParticipant(identity, 1, selection);
     room.participants.push(participant);
     room.status = 'active';
     room.updatedAt = now;
@@ -165,6 +190,8 @@ export class RoomRegistry {
       return {
         roomId: room.roomId,
         creatorName: creator?.displayName ?? 'Guest',
+        fighterId: creator?.fighterId ?? 'kestrel-vale',
+        paletteId: creator?.paletteId ?? 'primary',
         mode: room.mode,
         occupancy: room.participants.length,
         capacity: room.capacity,
@@ -237,6 +264,8 @@ export class RoomRegistry {
       participantId: participant.participantId,
       displayName: participant.displayName,
       avatar: participant.avatar,
+      fighterId: participant.fighterId,
+      paletteId: participant.paletteId,
       position: { ...participant.position },
       velocity: { ...participant.velocity },
       facing: { ...participant.facing },
@@ -288,9 +317,11 @@ export class RoomRegistry {
       participant.movementIntent = { move: { x: 0, z: 0 }, facing: { ...facing } };
       participant.inputQueue.length = 0;
       participant.combatQueue.length = 0;
-      participant.health = 100;
-      participant.guard = 100;
+      const profile = fighterProfileFor(this.config, participant.fighterId);
+      participant.health = profile.resources.health;
+      participant.guard = profile.resources.guard;
       participant.action = { type: 'idle' };
+      delete participant.attackFacingTarget;
       participant.cooldownUntilTick = 0;
       participant.rematchRequested = false;
       if (resetScore) participant.roundWins = 0;
@@ -301,13 +332,20 @@ export class RoomRegistry {
     return this.rooms.size;
   }
 
-  private createParticipant(identity: SessionIdentity, slot: 0 | 1): MutableParticipant {
+  private createParticipant(
+    identity: SessionIdentity,
+    slot: 0 | 1,
+    selection: FighterSelection,
+  ): MutableParticipant {
     const facing = { x: slot === 0 ? 1 : -1, z: 0 };
+    const profile = fighterProfileFor(this.config, selection.fighterId);
     return {
       participantId: randomUUID(),
       sessionId: identity.sessionId,
       displayName: identity.displayName,
       avatar: slot === 0 ? 'amber' : 'cyan',
+      fighterId: selection.fighterId,
+      paletteId: selection.paletteId,
       position: { x: slot === 0 ? -2 : 2, z: 0 },
       velocity: { x: 0, z: 0 },
       facing,
@@ -328,12 +366,24 @@ export class RoomRegistry {
       combatRateUpdatedAt: 0,
       acceptedCombatCommands: 0,
       rejectedCombatCommands: 0,
-      health: 100,
-      guard: 100,
+      health: profile.resources.health,
+      guard: profile.resources.guard,
       action: { type: 'idle' },
       cooldownUntilTick: 0,
       roundWins: 0,
       rematchRequested: false,
     };
+  }
+
+  private validateSelection(selection: FighterSelection): FighterSelection {
+    try {
+      fighterProfileFor(this.config, selection.fighterId);
+    } catch {
+      throw new RoomError('Fighter selection is not available', 'INVALID_SELECTION');
+    }
+    if (selection.paletteId !== 'primary' && selection.paletteId !== 'alternate') {
+      throw new RoomError('Palette selection is not available', 'INVALID_SELECTION');
+    }
+    return selection;
   }
 }

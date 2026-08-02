@@ -59,13 +59,17 @@ describe('two-client combat match', () => {
     const first = await identified(url, 'A');
     const second = await identified(url, 'B');
 
-    first.send({ v: PROTOCOL_VERSION, type: 'create_room', payload: {} });
+    first.send({
+      v: PROTOCOL_VERSION,
+      type: 'create_room',
+      payload: { fighterId: 'kestrel-vale', paletteId: 'primary' },
+    });
     const room = (await first.next('room_joined')).payload.room;
     await first.next('slice_started');
     second.send({
       v: PROTOCOL_VERSION,
       type: 'join_room',
-      payload: { roomId: room.roomId },
+      payload: { roomId: room.roomId, fighterId: 'kestrel-vale', paletteId: 'primary' },
     });
     await second.next('room_joined');
     const [firstStarted, secondStarted] = await Promise.all([
@@ -97,7 +101,12 @@ describe('two-client combat match', () => {
     first.send({
       v: PROTOCOL_VERSION,
       type: 'combat_command',
-      payload: { sequence: 1, clientTime: 1, action: 'light' },
+      payload: {
+        sequence: 1,
+        clientTime: 1,
+        action: 'light',
+        facing: { x: 1, z: 0 },
+      },
     });
     const hit = await first.next('snapshot', (message) =>
       message.payload.participants.some(
@@ -109,7 +118,12 @@ describe('two-client combat match', () => {
     first.send({
       v: PROTOCOL_VERSION,
       type: 'combat_command',
-      payload: { sequence: 1, clientTime: 2, action: 'light' },
+      payload: {
+        sequence: 1,
+        clientTime: 2,
+        action: 'light',
+        facing: { x: 1, z: 0 },
+      },
     });
     expect((await first.next('error')).payload.code).toBe('STALE_COMBAT_COMMAND');
     await first.next('snapshot', (message) =>
@@ -130,7 +144,12 @@ describe('two-client combat match', () => {
       first.send({
         v: PROTOCOL_VERSION,
         type: 'combat_command',
-        payload: { sequence: round + 2, clientTime: round + 10, action: 'light' },
+        payload: {
+          sequence: round + 2,
+          clientTime: round + 10,
+          action: 'light',
+          facing: { x: 1, z: 0 },
+        },
       });
       if (round === 0) {
         await first.next('snapshot', (message) =>

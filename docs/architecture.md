@@ -1,6 +1,6 @@
 # Technical Architecture
 
-**Status**: Accepted / Frozen under ALE-337; primitive, playable-combat, test-fighter pipeline, and first roster-quality presentation subsets implemented under ALE-338/ALE-339/ALE-340/ALE-342
+**Status**: Accepted / Frozen under ALE-337; implementation extensions through the local four-fighter MK-006C slice under ALE-338/ALE-339/ALE-340/ALE-342/ALE-344
 **Date**: 2026-07-31
 **Detailed package**: [`specs/002-technical-architecture`](../specs/002-technical-architecture/)
 
@@ -13,7 +13,7 @@
 - Persistence: none for technical MVP; Redis/PostgreSQL deferred.
 - Repository: implemented `pnpm` workspace with `apps/web`, `apps/game-server`, `packages/game-core`, `packages/protocol`, `packages/game-config` and test zones.
 
-MK-004 implements the primitive guest/room/movement/reconnect subset. MK-005 adds the first server-authoritative light/heavy/block combat loop, waiting-arena flow, best-of-three lifecycle, fighting UI shell and reconnect-safe combat events. MK-006A proves the technical asset pipeline; MK-006B replaces its runtime mannequin with one original roster-quality fighter and presentation-only feedback. The other three fighters, production arena, Energy/special systems, persistence, load targets, and Railway topology remain unimplemented.
+MK-004 implements the primitive guest/room/movement/reconnect subset. MK-005 adds the first server-authoritative light/heavy/block combat loop, waiting-arena flow, best-of-three lifecycle, fighting UI shell and reconnect-safe combat events. MK-006A proves the technical asset pipeline; MK-006B replaces its runtime mannequin with one original roster-quality fighter and presentation-only feedback. MK-006C adds exact-canvas Pointer Lock, camera-relative controls, four original local-MVP definitions, pre-room character selection, bounded per-fighter basic profiles, and a local primary/backup asset policy while reusing the one accepted heavy source. Production arena, Energy/special systems, unique heavy sources for the other identities, persistence, load targets, and Railway topology remain unimplemented.
 
 ## Runtime Boundaries
 
@@ -24,12 +24,13 @@ See [runtime-boundaries.md](../specs/002-technical-architecture/contracts/runtim
 ## Data and API
 
 - Stable opaque session, room, participant, team, match and event IDs.
-- Versioned WebSocket protocol with explicit compatibility rejection; MK-005 uses protocol major version 2 for full locomotion, combat and match state.
+- Versioned WebSocket protocol with explicit compatibility rejection; MK-006C uses protocol major version 3 because create/join, participant, room-summary and snapshot state now require fighter/palette selection.
 - Client commands express intent only; snapshots and combat events are authoritative.
 - Movement and combat use independent monotonically sequenced command streams. The browser bounds outstanding predicted movement commands to the accepted input burst, while the server retains its existing validation/rate limits.
 - Combat events carry server-issued IDs, event sequences and ticks; reconnect resumes from a full snapshot plus an event watermark and never re-applies an observed effect.
 - Initial JSON encoding stays observable; binary high-frequency encoding is allowed only after measured budget failure.
 - Fighter labels/assets are replaceable configuration. Initial roster: Sub-Zero, Scorpion, Raiden and Kitana, under the project’s legal/provenance constraints.
+- The implemented local-MVP roster namespace is `mk006c-roster-v1`: Aster Rime, Kestrel Vale, Orun Coil and Sena Gale. It is an original replaceable validation set and does not silently supersede the separate first-family Railway product roster decision.
 
 See [data-model.md](../specs/002-technical-architecture/data-model.md) and [network-protocol.md](../specs/002-technical-architecture/contracts/network-protocol.md).
 
@@ -57,10 +58,11 @@ No deployment is performed in MK-003. A later authorized phase connects both Rai
 - [ADR-0005 — Shared locomotion and authoritative combat](./decisions/ADR-0005-shared-locomotion-authoritative-combat.md)
 - [ADR-0006 — Versioned Blender fighter pipeline](./decisions/ADR-0006-versioned-blender-fighter-pipeline.md)
 - [ADR-0007 — First roster-fighter presentation pipeline](./decisions/ADR-0007-first-roster-fighter-presentation-pipeline.md)
+- [ADR-0008 — Camera intent, local roster, and local asset workspace](./decisions/ADR-0008-camera-roster-local-assets.md)
 
 ## MVP Sequence
 
-Repository shell → deterministic shared core/protocol → primitive physical two-client movement → playable authoritative 1×1 combat → test-fighter pipeline → one roster-quality fighter proof → remaining fighters/arena presentation → Railway validation → evidence package. Future 2×2/3×3 is shape-compatible but not implemented.
+Repository shell → deterministic shared core/protocol → primitive physical two-client movement → playable authoritative 1×1 combat → test-fighter pipeline → one roster-quality fighter proof → original four-definition local roster/select proof → unique roster assets and arena presentation → Railway validation → evidence package. Future 2×2/3×3 is shape-compatible but not implemented.
 
 See [roadmap.md](../specs/002-technical-architecture/roadmap.md) and [risk-register.md](../specs/002-technical-architecture/risk-register.md).
 
@@ -120,3 +122,14 @@ See [MK-006B test report](../specs/006-roster-quality-fighter/test-report.md),
 [asset contract](../specs/006-roster-quality-fighter/contracts/roster-fighter-contract.md), and
 [traceability](../specs/006-roster-quality-fighter/traceability.md). No server/protocol/config,
 dependency/lockfile, other fighter, production arena, Railway, or deployment change is added.
+
+## MK-006C implementation evidence
+
+- The browser owns an independent smoothed yaw/pitch camera. The exact arena canvas owns native Pointer Lock; look consumes only `movementX/movementY`, clears Babylon built-in inputs, never substitutes Pointer Capture, and does not release on blur/visibility/leave/button/boundary signals. Native Escape and real browser loss clear held gameplay input and expose the resume overlay.
+- Every W/S/A/D sample derives normalized world movement from horizontal camera yaw only. Camera intent is separate from translation and feeds only a server-validated attack-start turn capped at `12°`; no target identifier, hard lock or guaranteed hit was added. Prediction, server simulation and reconciliation retain the shared deterministic transition and unchanged correction evidence gate.
+- Config identity `mk006c-v2` contains the exact bounded `mk006c-roster-v1` profiles. Protocol v3 requires stable fighter/palette IDs in create/join and reproduces the locked selection through room summaries, participants, snapshots, reconnect and rematch. The server remains the sole authority for profile acceptance, movement, attack geometry, resources, KO and result.
+- The browser loads one accepted Kestrel Vale source once per scene cache and creates four original definitions using instance-local proportions, palettes, procedural non-colliding silhouette modules, mirror markers, animation/effect state and disposal. A reusable actual-GLB preview is guarded against stale asynchronous requests; invalid runtime content resolves to a playable capsule fallback.
+- A versioned local manifest declares the exact source/runtime bytes, checksums, provenance IDs and future object keys. A non-destructive tool verifies or atomically repairs two distinct environment-selected local roots, rejects unsafe/root/home/repository/identical/symlink paths, reports no absolute paths, and introduces no runtime cloud dependency.
+- Mac Chrome/WebGPU plus the physical Windows laptop Edge/WebGL2 covered every identity/palette, distinct and identical-palette mirrors, full Aster/Orun match, rematch, reconnect, return and fallback. Both ended at 60 FPS, correction p95 was `0 m`, all 42 authoritative combat events matched, and the longest sub-30 interval was 478.3 ms on Windows warm-up.
+
+See [MK-006C test report](../specs/007-camera-roster-mvp/test-report.md), [protocol contract](../specs/007-camera-roster-mvp/contracts/camera-roster-protocol.md), [local asset policy](../specs/007-camera-roster-mvp/local-asset-storage.md), and [traceability](../specs/007-camera-roster-mvp/traceability.md). No dependency/lockfile, new heavy binary, protected content, production arena, special/Energy system, Railway/Cloudflare configuration, deployment, or publication is added.

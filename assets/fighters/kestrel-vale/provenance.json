@@ -292,7 +292,7 @@
       "origin": "project-authored",
       "path": "tests/evidence/run-two-client.cjs",
       "redistribution": "allowed",
-      "sha256": "95a49e436937221e397a6acb963101cd94ab33a7957dd49987007d61d5fd7887",
+      "sha256": "ebc47b7f0e9d14d7efd8408892af32d4a5967b7cb234e5e6a656e662a97c197e",
       "sourceVersion": "1.0.0"
     },
     {
@@ -320,7 +320,7 @@
       "origin": "project-authored",
       "path": "apps/web/src/game/fighter-asset-loader.ts",
       "redistribution": "allowed",
-      "sha256": "5f9b2664a43579d1f37d42162bcc4e9f3427ff9ae7ed981b8af964d5d0e7d2cd",
+      "sha256": "6b47260d7a602fb87ac55f6ea8b554ac39dcab7ca7194224475a1e292e34b044",
       "sourceVersion": "1.0.0"
     },
     {
@@ -334,7 +334,7 @@
       "origin": "project-authored",
       "path": "apps/web/src/game/fighter-animation-controller.ts",
       "redistribution": "allowed",
-      "sha256": "2201ea2848b528b7d880d2163dbe997a33be94202c85542097e71f83e282edb4",
+      "sha256": "312504481da60e77492f7d22e9682a2c6efde71898e46d48da644679d6d321f2",
       "sourceVersion": "1.0.0"
     },
     {
@@ -362,7 +362,7 @@
       "origin": "project-authored",
       "path": "apps/web/src/game/primitive-scene.ts",
       "redistribution": "allowed",
-      "sha256": "c43325249678c3e1d66680d99913981db2bb541aa6840bb511f7be74cdfb6411",
+      "sha256": "5c92811bd13d82e410f5fe12f71d3526124b78290e8d0ca5442869a440c8a2a4",
       "sourceVersion": "1.0.0"
     },
     {

@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "policyVersion": "mk006c-local-v1",
+  "rosterVersion": "mk006c-roster-v1",
+  "rootVariable": "MK_LOCAL_ASSET_ROOT",
+  "backupRootVariable": "MK_LOCAL_ASSET_BACKUP_ROOT",
+  "futureObjectPrefix": "roster/mk006c",
+  "unexpectedHeavyThresholdBytes": 524288,
+  "entries": [
+    {
+      "logicalPath": "source/kestrel-vale.blend",
+      "seedPath": "assets/fighters/kestrel-vale/source/kestrel-vale.blend",
+      "bytes": 6706722,
+      "sha256": "4436052178a5aa4884e49be8e99c78527725e22eedf632e7f2dc44b9c166dcc7",
+      "role": "source",
+      "storageClass": "local-working-copy",
+      "requiredForRuntime": false,
+      "requiredForRebuild": true,
+      "provenanceId": "mk006b-kestrel-vale-original",
+      "futureObjectKey": "roster/mk006c/source/kestrel-vale.blend"
+    },
+    {
+      "logicalPath": "runtime/kestrel-vale.glb",
+      "seedPath": "apps/web/public/assets/fighters/kestrel-vale/kestrel-vale.glb",
+      "bytes": 3086704,
+      "sha256": "a0d9c34b6b3074645c99e781839874ce32f8d5e21e6d40e4148f909f2eb0eae3",
+      "role": "runtime",
+      "storageClass": "local-working-copy",
+      "requiredForRuntime": true,
+      "requiredForRebuild": true,
+      "provenanceId": "mk006b-kestrel-vale-original",
+      "futureObjectKey": "roster/mk006c/runtime/kestrel-vale.glb"
+    }
+  ]
+}

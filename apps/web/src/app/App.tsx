@@ -1,17 +1,38 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 
 import type { RoomSummary, ServerMessage } from '@mk/protocol';
 
+import { CharacterSelectView } from './CharacterSelectView.js';
+import {
+  CHARACTER_SELECTION_STORAGE_KEY,
+  characterSelectReducer,
+  decodeCharacterSelection,
+  encodeCharacterSelection,
+  initialCharacterSelectState,
+} from '../game/character-select.js';
 import type {
   FighterAssetTelemetry,
   GraphicsPath,
   PrimitiveScene,
 } from '../game/primitive-scene.js';
-import { basisFromFacing, CameraRelativeInputSampler } from '../input/movement-input.js';
+import { loadRosterManifest, type RosterManifest } from '../game/roster-definition.js';
+import { basisFromYaw, type CameraBasis } from '../input/camera-controller.js';
+import { CombatInputMapper, type CombatInputAction } from '../input/combat-input.js';
+import { CameraRelativeInputSampler } from '../input/movement-input.js';
+import {
+  initialPointerLockState,
+  transitionPointerLock,
+  type PointerLockEvent,
+} from '../input/pointer-lock.js';
+import {
+  DevPointerLockTelemetry,
+  type PointerLockElementIdentity,
+  type PointerLockTelemetrySnapshot,
+} from '../input/pointer-lock-telemetry.js';
 import { NetworkClient, resolveServerUrl, type ConnectionStatus } from '../net/network-client.js';
 import { ClientReplica } from '../net/replica/client-replica.js';
 
-type Screen = 'entry' | 'lobby' | 'waiting' | 'match';
+type Screen = 'entry' | 'select' | 'lobby' | 'waiting' | 'match';
 
 interface MatchViewProps {
   readonly client: NetworkClient;
@@ -21,7 +42,38 @@ interface MatchViewProps {
   readonly revision: number;
 }
 
+interface MovementDebugTelemetry {
+  readonly cameraYaw: number;
+  readonly basis: CameraBasis;
+  readonly rawForward: number;
+  readonly rawRight: number;
+  readonly intendedVelocity: { readonly x: number; readonly z: number };
+  readonly predictedVelocity: { readonly x: number; readonly z: number };
+  readonly authoritativeVelocity: { readonly x: number; readonly z: number };
+}
+
 const CAMERA_SHAKE_PREFERENCE_KEY = 'mk-camera-shake';
+const CAMERA_SENSITIVITY_PREFERENCE_KEY = 'mk-camera-sensitivity';
+
+function initialMovementDebugTelemetry(): MovementDebugTelemetry {
+  return {
+    cameraYaw: 0,
+    basis: basisFromYaw(0),
+    rawForward: 0,
+    rawRight: 0,
+    intendedVelocity: { x: 0, z: 0 },
+    predictedVelocity: { x: 0, z: 0 },
+    authoritativeVelocity: { x: 0, z: 0 },
+  };
+}
+
+function pointerLockElementIdentity(
+  element: Element | null,
+  canvas: HTMLCanvasElement,
+): PointerLockElementIdentity {
+  if (element === canvas) return 'canvas';
+  return element === null ? 'none' : 'other';
+}
 
 function readCameraShakePreference(): boolean {
   const queryPreference = new URLSearchParams(window.location.search).get('cameraShake');
@@ -33,18 +85,62 @@ function readCameraShakePreference(): boolean {
   }
 }
 
+function readCameraSensitivity(fallback: number, minimum: number, maximum: number): number {
+  try {
+    const stored = Number(window.localStorage.getItem(CAMERA_SENSITIVITY_PREFERENCE_KEY));
+    return Number.isFinite(stored) && stored >= minimum && stored <= maximum ? stored : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function readCharacterSelectionPreference() {
+  try {
+    return decodeCharacterSelection(window.localStorage.getItem(CHARACTER_SELECTION_STORAGE_KEY));
+  } catch {
+    return undefined;
+  }
+}
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || target.matches('input, textarea, select, button'))
+  );
+}
+
 function MatchView({ client, replica, connectionStatus, latency, revision }: MatchViewProps) {
   void revision;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<PrimitiveScene | undefined>(undefined);
   const movementInput = useRef(new CameraRelativeInputSampler());
-  const blockHeld = useRef(false);
+  const combatInput = useRef(new CombatInputMapper());
+  const pointerLockRef = useRef(initialPointerLockState);
+  const pointerTelemetryRef = useRef(new DevPointerLockTelemetry());
+  const movementDebugRef = useRef<MovementDebugTelemetry>(initialMovementDebugTelemetry());
+  const requestPointerLockRef = useRef<() => void>(() => undefined);
   const [graphicsPath, setGraphicsPath] = useState<GraphicsPath>();
   const [graphicsError, setGraphicsError] = useState('');
   const [fps, setFps] = useState(0);
   const [fighterAsset, setFighterAsset] = useState<FighterAssetTelemetry>();
   const [cameraShakeEnabled, setCameraShakeEnabled] = useState(readCameraShakePreference);
   const initialCameraShakeEnabled = useRef(cameraShakeEnabled);
+  const [pointerLockState, setPointerLockState] = useState(initialPointerLockState);
+  const [hasCapturedPointer, setHasCapturedPointer] = useState(false);
+  const [devPointerTelemetry, setDevPointerTelemetry] = useState<PointerLockTelemetrySnapshot>(
+    () => pointerTelemetryRef.current.snapshot,
+  );
+  const [devMovementTelemetry, setDevMovementTelemetry] = useState<MovementDebugTelemetry>(
+    initialMovementDebugTelemetry,
+  );
+  const [cameraSensitivity, setCameraSensitivity] = useState(() =>
+    readCameraSensitivity(
+      replica.config.camera.sensitivity,
+      replica.config.camera.minSensitivity,
+      replica.config.camera.maxSensitivity,
+    ),
+  );
+  const cameraSensitivityRef = useRef(cameraSensitivity);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -58,6 +154,8 @@ function MatchView({ client, replica, connectionStatus, latency, revision }: Mat
           () => replica.renderParticipants(Date.now()),
           replica.config.arenaHalfWidth,
           replica.config.arenaHalfDepth,
+          replica.config.camera,
+          replica.localTransform.facing,
           initialCameraShakeEnabled.current,
         ),
       )
@@ -80,56 +178,168 @@ function MatchView({ client, replica, connectionStatus, latency, revision }: Mat
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    const currentMovementBasis = () =>
-      sceneRef.current?.movementBasis() ?? basisFromFacing(replica.localTransform.facing);
+    if (canvas === null) return;
+    const telemetry = pointerTelemetryRef.current;
+    const currentMovementBasis = (): CameraBasis =>
+      sceneRef.current?.movementBasis() ?? basisFromYaw(0);
+    const combatContext = (editable = false) => ({
+      captured:
+        pointerLockRef.current.phase === 'captured' && document.pointerLockElement === canvas,
+      fighting: replica.match.phase === 'fighting',
+      editable,
+    });
+    const dispatchCombat = (actions: readonly CombatInputAction[]): void => {
+      if (replica.match.phase !== 'fighting') return;
+      for (const action of actions) {
+        if (action === 'light' || action === 'heavy') {
+          client.sendCombat(
+            replica.createCombatCommand(action, currentMovementBasis().forward, performance.now()),
+          );
+        } else {
+          client.sendCombat(replica.createCombatCommand(action, performance.now()));
+        }
+      }
+    };
+    const clearHeldInput = (): void => {
+      movementInput.current.clear();
+      dispatchCombat(combatInput.current.clear());
+      sceneRef.current?.stopCameraMotion();
+    };
+    const applyPointerLockEvent = (event: PointerLockEvent) => {
+      const transition = transitionPointerLock(pointerLockRef.current, event);
+      pointerLockRef.current = transition.state;
+      setPointerLockState(transition.state);
+      if (transition.effects.clearHeldInput === true) clearHeldInput();
+      return transition.effects;
+    };
+    const logPointerTelemetry = (label: string): void => {
+      if (!import.meta.env.DEV) return;
+      console.debug(`[MK-006C Pointer Lock] ${label}`, telemetry.snapshot);
+    };
     const keyDown = (event: KeyboardEvent): void => {
-      if (event.code === 'ShiftLeft') {
-        event.preventDefault();
-        if (!blockHeld.current && replica.match.phase === 'fighting') {
-          blockHeld.current = true;
-          client.sendCombat(replica.createCombatCommand('block_start', performance.now()));
+      if (event.code === 'Escape') {
+        if (combatContext().captured) {
+          telemetry.recordEscapeIntent(performance.now());
+          logPointerTelemetry('native Escape requested');
         }
         return;
       }
-      if (movementInput.current.press(event.code, currentMovementBasis())) {
+      const editable = isEditableTarget(event.target);
+      const combatActions = combatInput.current.keyDown(
+        event.code,
+        event.repeat,
+        combatContext(editable),
+      );
+      if (combatActions.length > 0) {
+        event.preventDefault();
+        dispatchCombat(combatActions);
+      }
+      const arenaInput =
+        !editable &&
+        combatContext().captured &&
+        (replica.match.phase === 'waiting' || replica.match.phase === 'fighting');
+      if (arenaInput && movementInput.current.press(event.code)) {
         event.preventDefault();
       }
     };
     const keyUp = (event: KeyboardEvent): void => {
-      if (event.code === 'ShiftLeft' && blockHeld.current) {
+      combatInput.current.keyUp(event.code);
+      if (movementInput.current.release(event.code)) {
         event.preventDefault();
-        blockHeld.current = false;
-        if (replica.match.phase === 'fighting') {
-          client.sendCombat(replica.createCombatCommand('block_end', performance.now()));
-        }
+      }
+    };
+    const pointerLockError = (): void => {
+      telemetry.recordPointerLockError(performance.now());
+      applyPointerLockEvent({ type: 'capture_error' });
+      logPointerTelemetry('pointerlockerror');
+    };
+    const requestPointerLock = (): void => {
+      if (document.pointerLockElement === canvas) return;
+      const effects = applyPointerLockEvent({ type: 'primary_down' });
+      if (effects.requestCapture !== true) return;
+      try {
+        void canvas.requestPointerLock().catch(() => {
+          applyPointerLockEvent({ type: 'capture_error' });
+          logPointerTelemetry('requestPointerLock rejected');
+        });
+      } catch {
+        applyPointerLockEvent({ type: 'capture_error' });
+        logPointerTelemetry('requestPointerLock threw');
+      }
+    };
+    requestPointerLockRef.current = requestPointerLock;
+    const pointerDown = (event: PointerEvent): void => {
+      if (event.button === 0 && document.pointerLockElement !== canvas) {
+        event.preventDefault();
+        requestPointerLock();
         return;
       }
-      if (movementInput.current.release(event.code, currentMovementBasis())) {
-        event.preventDefault();
-      }
-    };
-    const clearKeys = (): void => {
-      if (blockHeld.current && replica.match.phase === 'fighting') {
-        client.sendCombat(replica.createCombatCommand('block_end', performance.now()));
-      }
-      blockHeld.current = false;
-      movementInput.current.clear();
-    };
-    const pointerDown = (event: PointerEvent): void => {
-      if (replica.match.phase !== 'fighting') return;
+      if (!combatContext().captured) return;
       if (event.button === 0) {
-        client.sendCombat(replica.createCombatCommand('light', performance.now()));
-      } else if (event.button === 2) {
+        const effects = applyPointerLockEvent({ type: 'primary_down' });
+        if (effects.allowPrimaryCombat !== true) return;
+      }
+      if (event.button === 2) {
         event.preventDefault();
-        client.sendCombat(replica.createCombatCommand('heavy', performance.now()));
+      }
+      dispatchCombat(combatInput.current.pointerDown(event.button, combatContext()));
+    };
+    const pointerUp = (event: PointerEvent): void => {
+      dispatchCombat(combatInput.current.pointerUp(event.button, combatContext()));
+    };
+    const pointerMove = (event: MouseEvent): void => {
+      if (combatContext().captured) {
+        telemetry.recordMovement(event.movementX, event.movementY, performance.now());
+        sceneRef.current?.addCameraPointerDelta(
+          event.movementX,
+          event.movementY,
+          cameraSensitivityRef.current,
+        );
       }
     };
-    const preventContextMenu = (event: MouseEvent): void => event.preventDefault();
+    const pointerLockChange = (): void => {
+      const identity = pointerLockElementIdentity(document.pointerLockElement, canvas);
+      telemetry.recordPointerLockChange(identity, performance.now());
+      if (identity === 'canvas') setHasCapturedPointer(true);
+      applyPointerLockEvent({
+        type: 'capture_changed',
+        captured: identity === 'canvas',
+      });
+      logPointerTelemetry(`pointerlockchange → ${identity}`);
+    };
+    const blur = (): void => {
+      telemetry.recordEnvironment('blur', performance.now());
+      applyPointerLockEvent({ type: 'blur' });
+      logPointerTelemetry('window.blur observed; lock retained by application');
+    };
+    const visibilityChange = (): void => {
+      telemetry.recordEnvironment('visibilitychange', performance.now());
+      if (document.visibilityState === 'hidden') applyPointerLockEvent({ type: 'blur' });
+      logPointerTelemetry(`visibilitychange → ${document.visibilityState}`);
+    };
+    const pointerLeave = (): void => {
+      telemetry.recordEnvironment('pointerleave', performance.now());
+      logPointerTelemetry('canvas.pointerleave observed; lock retained by application');
+    };
+    const mouseLeave = (): void => {
+      telemetry.recordEnvironment('mouseleave', performance.now());
+      logPointerTelemetry('canvas.mouseleave observed; lock retained by application');
+    };
+    const preventContextMenu = (event: MouseEvent): void => {
+      if (combatContext().captured) event.preventDefault();
+    };
     window.addEventListener('keydown', keyDown);
     window.addEventListener('keyup', keyUp);
-    window.addEventListener('blur', clearKeys);
-    canvas?.addEventListener('pointerdown', pointerDown);
-    canvas?.addEventListener('contextmenu', preventContextMenu);
+    window.addEventListener('blur', blur);
+    document.addEventListener('mousemove', pointerMove);
+    document.addEventListener('pointerlockchange', pointerLockChange);
+    document.addEventListener('pointerlockerror', pointerLockError);
+    document.addEventListener('visibilitychange', visibilityChange);
+    canvas.addEventListener('pointerdown', pointerDown);
+    canvas.addEventListener('pointerup', pointerUp);
+    canvas.addEventListener('pointerleave', pointerLeave);
+    canvas.addEventListener('mouseleave', mouseLeave);
+    canvas.addEventListener('contextmenu', preventContextMenu);
 
     const inputIntervalMs = 1_000 / replica.config.tickRate;
     let lastInputAt = 0;
@@ -144,16 +354,39 @@ function MatchView({ client, replica, connectionStatus, latency, revision }: Mat
         return;
       }
       const movementAllowed =
-        replica.match.phase === 'waiting' || replica.match.phase === 'fighting';
+        combatContext().captured &&
+        sceneRef.current !== undefined &&
+        (replica.match.phase === 'waiting' || replica.match.phase === 'fighting');
+      const basis = currentMovementBasis();
       const { move, facing } = movementInput.current.sample(
+        basis,
         replica.localTransform.facing,
         movementAllowed,
       );
+      const axes = movementInput.current.axes;
+      movementDebugRef.current = {
+        cameraYaw: sceneRef.current?.cameraTelemetry.yaw ?? 0,
+        basis,
+        rawForward: axes.forward,
+        rawRight: axes.right,
+        intendedVelocity: {
+          x: move.x * replica.config.moveSpeed,
+          z: move.z * replica.config.moveSpeed,
+        },
+        predictedVelocity: { ...replica.localMotion.velocity },
+        authoritativeVelocity: {
+          ...(replica.authoritativeMotion?.velocity ?? replica.localMotion.velocity),
+        },
+      };
       if (!client.gameplayAvailable || replica.pendingCount >= replica.config.maxPendingInputs) {
         simulationFrame = window.requestAnimationFrame(sampleInput);
         return;
       }
       client.sendInput(replica.predict({ move, facing }, now));
+      movementDebugRef.current = {
+        ...movementDebugRef.current,
+        predictedVelocity: { ...replica.localMotion.velocity },
+      };
       lastInputAt = now;
       sentAt.push(now);
       simulationFrame = window.requestAnimationFrame(sampleInput);
@@ -163,16 +396,47 @@ function MatchView({ client, replica, connectionStatus, latency, revision }: Mat
     const observations = window.setInterval(() => {
       setFps(sceneRef.current?.fps ?? 0);
       setFighterAsset(sceneRef.current?.assetTelemetry);
+      if (import.meta.env.DEV) {
+        telemetry.observeElement(pointerLockElementIdentity(document.pointerLockElement, canvas));
+        const angles = sceneRef.current?.cameraTelemetry;
+        if (angles !== undefined) telemetry.recordAngles(angles.yaw, angles.pitch);
+        setDevPointerTelemetry(telemetry.snapshot);
+        setDevMovementTelemetry({
+          ...movementDebugRef.current,
+          basis: {
+            forward: { ...movementDebugRef.current.basis.forward },
+            right: { ...movementDebugRef.current.basis.right },
+          },
+          predictedVelocity: { ...replica.localMotion.velocity },
+          authoritativeVelocity: {
+            ...(replica.authoritativeMotion?.velocity ?? replica.localMotion.velocity),
+          },
+        });
+      }
     }, 250);
     return () => {
+      requestPointerLockRef.current = () => undefined;
       simulationActive = false;
       window.cancelAnimationFrame(simulationFrame);
       window.clearInterval(observations);
       window.removeEventListener('keydown', keyDown);
       window.removeEventListener('keyup', keyUp);
-      window.removeEventListener('blur', clearKeys);
-      canvas?.removeEventListener('pointerdown', pointerDown);
-      canvas?.removeEventListener('contextmenu', preventContextMenu);
+      window.removeEventListener('blur', blur);
+      document.removeEventListener('mousemove', pointerMove);
+      document.removeEventListener('pointerlockchange', pointerLockChange);
+      document.removeEventListener('pointerlockerror', pointerLockError);
+      document.removeEventListener('visibilitychange', visibilityChange);
+      canvas.removeEventListener('pointerdown', pointerDown);
+      canvas.removeEventListener('pointerup', pointerUp);
+      canvas.removeEventListener('pointerleave', pointerLeave);
+      canvas.removeEventListener('mouseleave', mouseLeave);
+      canvas.removeEventListener('contextmenu', preventContextMenu);
+      clearHeldInput();
+      if (document.pointerLockElement === canvas) {
+        telemetry.recordExplicitExit('arena_dispose', performance.now());
+        logPointerTelemetry('explicit arena disposal exit');
+        document.exitPointerLock();
+      }
     };
   }, [client, replica]);
 
@@ -218,10 +482,41 @@ function MatchView({ client, replica, connectionStatus, latency, revision }: Mat
       // The in-memory preference remains effective when storage is unavailable.
     }
   };
+  const updateCameraSensitivity = (value: number): void => {
+    const bounded = Math.min(
+      replica.config.camera.maxSensitivity,
+      Math.max(replica.config.camera.minSensitivity, value),
+    );
+    cameraSensitivityRef.current = bounded;
+    setCameraSensitivity(bounded);
+    try {
+      window.localStorage.setItem(CAMERA_SENSITIVITY_PREFERENCE_KEY, String(bounded));
+    } catch {
+      // The in-memory preference remains effective when storage is unavailable.
+    }
+  };
 
   return (
-    <main className="match-shell fighting-shell">
+    <main className={`match-shell fighting-shell pointer-${pointerLockState.phase}`}>
       <canvas ref={canvasRef} className="game-canvas" aria-label="Сетевая 3D-арена" />
+      {pointerLockState.phase !== 'captured' && (
+        <section className="pointer-lock-prompt" aria-live="polite">
+          <button
+            type="button"
+            className="pointer-lock-action"
+            disabled={pointerLockState.phase === 'requesting'}
+            onClick={() => requestPointerLockRef.current()}
+          >
+            {pointerLockState.phase === 'requesting'
+              ? 'Захватываем курсор…'
+              : hasCapturedPointer
+                ? 'Нажмите, чтобы продолжить'
+                : 'Нажмите, чтобы начать'}
+          </button>
+          <small>Esc освобождает курсор · первый клик не атакует</small>
+          {pointerLockState.message !== undefined && <em>{pointerLockState.message}</em>}
+        </section>
+      )}
       <section className="duel-hud" aria-live="polite">
         {orderedParticipants.map((participant, index) => (
           <article
@@ -232,6 +527,7 @@ function MatchView({ client, replica, connectionStatus, latency, revision }: Mat
               <div>
                 <small>
                   {participant.participantId === replica.localParticipantId ? 'YOU' : 'RIVAL'} ·{' '}
+                  {participant.fighterId.replace('-', ' ')} · {participant.paletteId} ·{' '}
                   {participant.action.type.replace('_', ' ')}
                 </small>
                 <strong>{participant.displayName}</strong>
@@ -285,6 +581,9 @@ function MatchView({ client, replica, connectionStatus, latency, revision }: Mat
         <span>
           CORR {replica.correctionCount} · P95 {replica.correctionP95.toFixed(2)} M
         </span>
+        <span data-testid="pointer-lock-status">
+          POINTER {pointerLockState.phase.toUpperCase()} · SENS {cameraSensitivity.toFixed(2)}
+        </span>
         {orderedParticipants.map((participant) => (
           <span
             key={participant.participantId}
@@ -294,9 +593,16 @@ function MatchView({ client, replica, connectionStatus, latency, revision }: Mat
             {participant.position.z.toFixed(2)}
           </span>
         ))}
+        {orderedParticipants.map((participant) => (
+          <span key={`profile-${participant.participantId}`}>
+            {participant.fighterId.toUpperCase()} · {participant.profileId} · SPD{' '}
+            {participant.moveSpeed.toFixed(1)}
+          </span>
+        ))}
         <span data-testid="fighter-asset-status">
           ASSET {fighterAsset?.status.toUpperCase() ?? 'LOADING'} ·{' '}
           {fighterAsset?.assetId ?? 'kestrel-vale'}@{fighterAsset?.assetVersion ?? 'pending'}
+          {' · '}ROSTER {fighterAsset?.rosterVersion ?? 'pending'}
         </span>
         <span data-testid="fighter-asset-loads">
           LOAD {fighterAsset?.loadCount ?? 0} · FETCH {fighterAsset?.fetchCount ?? 0} · INST{' '}
@@ -331,12 +637,68 @@ function MatchView({ client, replica, connectionStatus, latency, revision }: Mat
           <span data-testid="fighter-asset-error">{fighterAsset.error}</span>
         )}
       </section>
+      {import.meta.env.DEV && (
+        <section className="dev-control-telemetry" data-testid="dev-control-telemetry">
+          <strong>MK-006C CONTROL DEV</strong>
+          <span data-testid="pointer-lock-element">
+            LOCK {devPointerTelemetry.elementIdentity.toUpperCase()} · CHG{' '}
+            {devPointerTelemetry.pointerLockChangeCount}@
+            {devPointerTelemetry.lastPointerLockChangeAt?.toFixed(0) ?? '—'} · ERR{' '}
+            {devPointerTelemetry.pointerLockErrorCount}
+          </span>
+          <span>
+            LAST {devPointerTelemetry.lastEvent} · EXIT {devPointerTelemetry.lastExitReason} ·
+            EXPLICIT {devPointerTelemetry.lastExplicitExitReason}
+          </span>
+          <span data-testid="pointer-relative-history">
+            RELATIVE[20]{' '}
+            {devPointerTelemetry.movementHistory
+              .map(({ movementX, movementY }) => `${movementX}/${movementY}`)
+              .join(' · ') || '—'}
+          </span>
+          <span>
+            YAW {devPointerTelemetry.yaw.toFixed(3)} · PITCH {devPointerTelemetry.pitch.toFixed(3)}{' '}
+            · ABS COORDS {devPointerTelemetry.clientCoordinatesAffectCamera ? 'USED' : 'IGNORED'}
+          </span>
+          <span>
+            ENV blur:{devPointerTelemetry.environment.blur} vis:
+            {devPointerTelemetry.environment.visibilitychange} pointerleave:
+            {devPointerTelemetry.environment.pointerleave} mouseleave:
+            {devPointerTelemetry.environment.mouseleave}
+          </span>
+          <span data-testid="movement-debug-vectors">
+            MOVE yaw:{devMovementTelemetry.cameraYaw.toFixed(3)} raw:
+            {devMovementTelemetry.rawForward}/{devMovementTelemetry.rawRight} fwd:
+            {devMovementTelemetry.basis.forward.x.toFixed(2)}/
+            {devMovementTelemetry.basis.forward.z.toFixed(2)} right:
+            {devMovementTelemetry.basis.right.x.toFixed(2)}/
+            {devMovementTelemetry.basis.right.z.toFixed(2)} intent:
+            {devMovementTelemetry.intendedVelocity.x.toFixed(2)}/
+            {devMovementTelemetry.intendedVelocity.z.toFixed(2)} predicted:
+            {devMovementTelemetry.predictedVelocity.x.toFixed(2)}/
+            {devMovementTelemetry.predictedVelocity.z.toFixed(2)} authoritative:
+            {devMovementTelemetry.authoritativeVelocity.x.toFixed(2)}/
+            {devMovementTelemetry.authoritativeVelocity.z.toFixed(2)}
+          </span>
+        </section>
+      )}
       <section className="match-controls">
         <p>
-          WASD / стрелки — движение · ЛКМ — light · ПКМ — heavy · Left Shift — block ·{' '}
-          {roundSeconds}s
+          Мышь — камера · W/S/A/D — camera-relative движение · ЛКМ — light · ПКМ — block · E — heavy
+          · Esc — курсор · {roundSeconds}s
         </p>
         <div>
+          <label className="camera-sensitivity-control">
+            Sensitivity {cameraSensitivity.toFixed(2)}
+            <input
+              type="range"
+              min={replica.config.camera.minSensitivity}
+              max={replica.config.camera.maxSensitivity}
+              step={replica.config.camera.sensitivityStep}
+              value={cameraSensitivity}
+              onChange={(event) => updateCameraSensitivity(Number(event.target.value))}
+            />
+          </label>
           <button
             type="button"
             className="secondary camera-shake-toggle"
@@ -398,6 +760,11 @@ export function App() {
   const [latency, setLatency] = useState(0);
   const [replica, setReplica] = useState<ClientReplica>();
   const [revision, setRevision] = useState(0);
+  const [roster, setRoster] = useState<RosterManifest>();
+  const [rosterError, setRosterError] = useState('');
+  const [selection, dispatchSelection] = useReducer(characterSelectReducer, undefined, () =>
+    initialCharacterSelectState(readCharacterSelectionPreference()),
+  );
 
   const client = useMemo(
     () =>
@@ -413,8 +780,7 @@ export function App() {
           switch (message.type) {
             case 'welcome':
               if (!message.payload.resumed) {
-                setScreen('lobby');
-                window.setTimeout(() => client.listRooms(), 0);
+                setScreen('select');
               }
               break;
             case 'room_list':
@@ -424,6 +790,17 @@ export function App() {
               setScreen('waiting');
               break;
             case 'slice_started':
+              {
+                const local = message.payload.snapshot.participants.find(
+                  (participant) => participant.participantId === message.payload.participantId,
+                );
+                if (local !== undefined) {
+                  dispatchSelection({
+                    type: 'server_sync',
+                    selection: { fighterId: local.fighterId, paletteId: local.paletteId },
+                  });
+                }
+              }
               setReplica((current) => {
                 if (current?.localParticipantId === message.payload.participantId) {
                   current.applySnapshot(message.payload.snapshot);
@@ -448,11 +825,12 @@ export function App() {
               break;
             case 'room_closed':
               setReplica(undefined);
-              setScreen('lobby');
-              window.setTimeout(() => client.listRooms(), 0);
+              dispatchSelection({ type: 'return_to_select' });
+              setScreen('select');
               break;
             case 'error':
               setError(message.payload.message);
+              dispatchSelection({ type: 'submit_error', message: message.payload.message });
               if (
                 message.payload.code === 'RECONNECT_EXPIRED' ||
                 message.payload.code === 'RECONNECT_INVALID'
@@ -470,6 +848,32 @@ export function App() {
   );
 
   useEffect(() => () => client.stop(), [client]);
+
+  useEffect(() => {
+    let active = true;
+    void loadRosterManifest()
+      .then((loaded) => {
+        if (active) setRoster(loaded);
+      })
+      .catch(() => {
+        if (active) setRosterError('Roster manifest не прошёл проверку.');
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (selection.confirmed === undefined) return;
+    try {
+      window.localStorage.setItem(
+        CHARACTER_SELECTION_STORAGE_KEY,
+        encodeCharacterSelection(selection.confirmed),
+      );
+    } catch {
+      // Selection remains valid in memory when local storage is unavailable.
+    }
+  }, [selection.confirmed]);
 
   if (screen === 'match' && replica !== undefined) {
     return (
@@ -493,12 +897,31 @@ export function App() {
     client.connect(normalized);
   };
 
+  const goToLobby = (): void => {
+    if (selection.confirmed === undefined) return;
+    setError('');
+    setScreen('lobby');
+    window.setTimeout(() => client.listRooms(), 0);
+  };
+
+  const createRoom = (): void => {
+    if (selection.confirmed === undefined) return;
+    dispatchSelection({ type: 'submit' });
+    client.createRoom(selection.confirmed);
+  };
+
+  const joinRoom = (roomId: string): void => {
+    if (selection.confirmed === undefined) return;
+    dispatchSelection({ type: 'submit' });
+    client.joinRoom(roomId, selection.confirmed);
+  };
+
   return (
     <main className="app-shell fighting-shell">
       <header className="brand-block">
-        <span className="eyebrow">MK-006B · ROSTER FIGHTER</span>
+        <span className="eyebrow">MK-006C · FOUR-FIGHTER ROSTER</span>
         <h1>Mortal Combat</h1>
-        <p>Kestrel Vale // Authoritative Duel Protocol</p>
+        <p>Original Roster // Authoritative Duel Protocol</p>
       </header>
 
       {screen === 'entry' && (
@@ -521,21 +944,44 @@ export function App() {
         </section>
       )}
 
+      {screen === 'select' && roster !== undefined && (
+        <CharacterSelectView
+          roster={roster}
+          state={selection}
+          dispatch={dispatchSelection}
+          onContinue={goToLobby}
+        />
+      )}
+
+      {screen === 'select' && roster === undefined && (
+        <section className="panel waiting-panel">
+          <div className="loader" />
+          <h2>Загрузка roster</h2>
+          <p>{rosterError || 'Проверяем четыре оригинальных fighter definitions…'}</p>
+        </section>
+      )}
+
       {screen === 'lobby' && (
         <section className="panel lobby-panel">
           <div className="panel-heading">
             <div>
               <h2>Открытые комнаты</h2>
-              <p>Создайте комнату или найдите ожидающего игрока.</p>
+              <p>
+                Locked: {selection.confirmed?.fighterId ?? 'none'} /{' '}
+                {selection.confirmed?.paletteId ?? 'none'}
+              </p>
             </div>
             <span className={`status-chip status-${status}`}>{status}</span>
           </div>
           <div className="primary-actions">
-            <button type="button" onClick={() => client.createRoom()}>
+            <button type="button" onClick={createRoom} disabled={selection.confirmed === undefined}>
               Создать игру
             </button>
             <button type="button" className="secondary" onClick={() => client.listRooms()}>
               Найти игру
+            </button>
+            <button type="button" className="secondary" onClick={() => setScreen('select')}>
+              Изменить бойца
             </button>
           </div>
           <div className="room-list">
@@ -545,14 +991,15 @@ export function App() {
                 <div>
                   <strong>{room.creatorName}</strong>
                   <span>
-                    {room.mode} · {room.occupancy}/{room.capacity}
+                    {room.fighterId} / {room.paletteId} · {room.mode} · {room.occupancy}/
+                    {room.capacity}
                   </span>
                 </div>
                 <button
                   type="button"
                   disabled={!room.joinable}
                   title={room.unavailableReason}
-                  onClick={() => client.joinRoom(room.roomId)}
+                  onClick={() => joinRoom(room.roomId)}
                 >
                   {room.joinable ? 'Подключиться' : 'Игра началась'}
                 </button>
@@ -566,7 +1013,10 @@ export function App() {
         <section className="panel waiting-panel">
           <div className="loader" />
           <h2>Ожидание второго игрока</h2>
-          <p>Комната открыта и отображается в «Найти игру».</p>
+          <p>
+            {selection.confirmed?.fighterId} / {selection.confirmed?.paletteId} locked · комната
+            открыта в «Найти игру».
+          </p>
           <button type="button" className="secondary" onClick={() => client.leaveRoom()}>
             Отменить
           </button>

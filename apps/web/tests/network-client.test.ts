@@ -27,23 +27,39 @@ describe('fighting-game shell contract', () => {
   it('contains the required lobby, HUD, phase, result, and accessible interaction landmarks', () => {
     const app = readFileSync(new URL('../src/app/App.tsx', import.meta.url), 'utf8');
     const styles = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
+    const combatInput = readFileSync(
+      new URL('../src/input/combat-input.ts', import.meta.url),
+      'utf8',
+    );
 
     for (const required of [
-      'MK-006B · ROSTER FIGHTER',
+      'MK-006C · FOUR-FIGHTER ROSTER',
       'Ожидание соперника',
       'Health',
       'Guard',
       'FIGHT',
-      'Left Shift',
+      'W/S/A/D',
+      'ПКМ — block',
+      'pointer-lock-status',
+      'Нажмите, чтобы начать',
+      'Нажмите, чтобы продолжить',
+      'dev-control-telemetry',
+      'pointer-lock-element',
+      'pointer-relative-history',
+      'movement-debug-vectors',
       'Реванш',
       'fighting-shell',
       'hud-fighter',
       'maxPendingInputs',
       'camera-shake-toggle',
       'fighter-presentation-metrics',
+      'CharacterSelectView',
+      'fighterId',
+      'paletteId',
     ]) {
       expect(app).toContain(required);
     }
+    expect(combatInput).toContain("code !== 'KeyE'");
     expect(styles).toContain(':focus-visible');
     expect(styles).toContain('.fighting-shell');
     expect(styles).toContain('.hud-fighter');

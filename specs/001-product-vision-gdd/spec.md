@@ -4,9 +4,9 @@
 
 **Created**: 2026-07-31
 
-**Status**: Accepted / Frozen product baseline; living update for MK-003
+**Status**: Accepted / Frozen product baseline; living implementation update through MK-006C
 
-**Input**: Linear ALE-336 Description and Owner comments through 2026-07-31 17:02 UTC; ALE-337 Accepted technical/playtest baselines through 2026-07-31 17:13 UTC
+**Input**: Linear ALE-336 Description and Owner comments through 2026-07-31 17:02 UTC; ALE-337 Accepted technical/playtest baselines; ALE-344 local controls/roster scope and Owner control acceptance through 2026-08-01
 
 ## Canonical Source and Precedence
 
@@ -27,7 +27,14 @@
 - Q: What constitutes network-readiness evidence? → A: A full match on two independent client environments, preferably Mac Mini plus the physical Windows laptop and otherwise Mac Mini plus VM; two tabs on one client never qualify.
 - Q: Which ALE-337 playtest numbers are Accepted rather than merely Proposed? → A: Guard 100, Energy 100, 90-second round, health-percentage timeout, one short sudden-death extension for exact ties, 5-second reconnect pause, 30-second process-local return window, 60 FPS target/30 FPS floor, and support envelope through 100 ms RTT/2% packet loss; residual tuning/device details remain Open.
 
-## User Scenarios & Testing *(mandatory)*
+### Session 2026-08-01 — MK-006C living implementation boundary
+
+- Q: Does the local four-fighter implementation replace the Accepted first-family Railway roster decision? → A: No. ALE-344 authorizes Aster Rime, Kestrel Vale, Orun Coil, and Sena Gale as an original local MVP validation set. It proves select/mirror/profile/network behavior without silently changing the separately Frozen first-family names or claiming protected content.
+- Q: Which desktop mapping is now the accepted implemented subset? → A: Exact-canvas Pointer Lock with native Escape release; relative mouse yaw/pitch; horizontal-yaw camera-relative W/S/A/D; LMB light, RMB block, and `E` heavy. Default sensitivity is `0.85` with the retained slider.
+- Q: How are local fighters distinct without breaching the binary cap? → A: All four reuse one accepted project-owned GLB/rig/animation inventory and apply instance-local original proportions, silhouette modules, value-aware palettes, seat markers, and bounded basic profiles. Unique production source models remain deferred.
+- Q: Does this phase choose deployment or remote asset storage? → A: No. Two checksummed environment-selected Mac Mini roots provide primary/backup working copies. Object storage, Railway Bucket, Cloudflare, deployment, and public transport remain separately gated.
+
+## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Start and Complete a Network Match (Priority: P1)
 
@@ -124,7 +131,7 @@ As a future team-mode player, I can participate in 2×2 and later 3×3 matches w
 - Preset finisher and dismemberment sequences must not break camera readability, frame-rate floors, reduced-motion settings, or match-state progression.
 - Content derived from protected references must be removable without changing core combat requirements or traceability identifiers.
 
-## Requirements *(mandatory)*
+## Requirements _(mandatory)_
 
 ### Functional Requirements
 
@@ -269,7 +276,7 @@ As a future team-mode player, I can participate in 2×2 and later 3×3 matches w
 - Implementation of 1×1, 2×2, or 3×3.
 - File/module-level implementation planning for the game.
 
-## Success Criteria *(mandatory)*
+## Success Criteria _(mandatory)_
 
 ### Measurable Outcomes
 
@@ -315,6 +322,6 @@ ALE-339 implements and verifies a narrow playable subset without changing the 80
 | Controls        | Camera-relative WASD, stable backward/strafe, bounded acceleration/turning, prediction/reconciliation and remote shortest-arc interpolation verified | Gamepad, sprint, dodge and knockdown                                                       |
 | Combat          | Server-authoritative light/heavy frontal arcs, block, Health/Guard, KO and unique ordered events                                                     | Remaining geometries, combos, throws, specials, Energy, parry, breaker, super and finisher |
 | Match           | Waiting arena, countdown/FIGHT, 90-second timer, temporary sudden death/replay rule, first-to-two, rematch and return implemented                    | Final lobby/content journey and deployed internet proof                                    |
-| UI/evidence     | Original primitive fighting shell; 60 FPS Mac/Windows; 59.98/19.99 Hz; reconnect/idempotence; 104.74 ms application-frame KO-round evidence        | Final fighters/arena, complete accessibility/input matrix and Railway                      |
+| UI/evidence     | Original primitive fighting shell; 60 FPS Mac/Windows; 59.98/19.99 Hz; reconnect/idempotence; 104.74 ms application-frame KO-round evidence          | Final fighters/arena, complete accessibility/input matrix and Railway                      |
 
 Detailed scope, deviations and machine evidence are in [`specs/004-playable-combat`](../004-playable-combat/) and [`tests/evidence/mk005-2026-07-31.json`](../../tests/evidence/mk005-2026-07-31.json). Values validated for `mk005-v1` remain slice-level tuning unless Owner separately freezes them for the complete product.

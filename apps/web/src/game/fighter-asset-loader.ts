@@ -14,6 +14,7 @@ import type {
   FighterVariant,
   FighterVariantMarker,
 } from './fighter-definition.js';
+import type { RosterPalette } from './roster-definition.js';
 
 export interface FighterAssetAdapter<Container, Instance> {
   load(url: string): Promise<Container>;
@@ -148,13 +149,25 @@ export interface BabylonFighterInstance {
 
 export function paletteColorForMaterial(
   materialName: string,
-  variant: FighterPaletteVariant,
+  variant: Pick<FighterPaletteVariant, 'base' | 'secondary' | 'accent' | 'metal'>,
 ): FighterRgb | undefined {
   if (materialName.includes('KV_MAT_Skin')) return variant.base;
   if (materialName.includes('KV_MAT_Cloth')) return variant.secondary;
   if (materialName.includes('KV_MAT_Metal')) return variant.metal;
   if (materialName.includes('KV_MAT_Accent')) return variant.accent;
   return undefined;
+}
+
+export function applyRosterPalette(instance: BabylonFighterInstance, palette: RosterPalette): void {
+  const tint = (material: unknown): void => {
+    if (material instanceof PBRMaterial) {
+      const color = paletteColorForMaterial(material.name, palette);
+      if (color !== undefined) material.albedoColor = new Color3(...color);
+    } else if (material instanceof MultiMaterial) {
+      for (const child of material.subMaterials) tint(child);
+    }
+  };
+  for (const mesh of instance.meshes) tint(mesh.material);
 }
 
 function instanceMeshes(entries: InstantiatedEntries): AbstractMesh[] {

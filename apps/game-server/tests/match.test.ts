@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { defaultGameConfig } from '@mk/game-config';
+import { defaultGameConfig, fighterProfileFor } from '@mk/game-config';
 import { stepParticipant } from '@mk/game-core';
 
 import { RoomRegistry } from '../src/lobby/room-registry.js';
@@ -23,6 +23,7 @@ describe('MatchScheduler locomotion', () => {
     const snapshots = vi.fn();
     const scheduler = new MatchScheduler(rooms, defaultGameConfig, snapshots);
     const participant = room.participants[0]!;
+    const profile = fighterProfileFor(defaultGameConfig, participant.fighterId);
 
     scheduler.enqueue(participant.participantId, {
       sequence: 1,
@@ -35,10 +36,13 @@ describe('MatchScheduler locomotion', () => {
     scheduler.step(30);
 
     expect(participant.lastProcessedInput).toBe(1);
-    expect(participant.velocity.x).toBeCloseTo(1.5, 6);
+    expect(participant.velocity.x).toBeCloseTo((profile.movement.acceleration / 60) * 3, 6);
     expect(participant.position.x).toBeGreaterThan(-2);
     expect(snapshots).toHaveBeenCalledTimes(1);
-    expect(snapshots.mock.calls[0]?.[0].participants[0].velocity.x).toBeCloseTo(1.5, 6);
+    expect(snapshots.mock.calls[0]?.[0].participants[0].velocity.x).toBeCloseTo(
+      (profile.movement.acceleration / 60) * 3,
+      6,
+    );
   });
 
   it('advances an activated room through authoritative countdown into fighting', () => {
@@ -80,6 +84,7 @@ describe('MatchScheduler locomotion', () => {
     const { rooms, room } = activeRoom();
     const scheduler = new MatchScheduler(rooms, defaultGameConfig, vi.fn());
     const participant = room.participants[0]!;
+    const profile = fighterProfileFor(defaultGameConfig, participant.fighterId);
     const input = {
       sequence: 1,
       clientTime: 1,
@@ -96,14 +101,12 @@ describe('MatchScheduler locomotion', () => {
       { move: input.move, facing: input.facing },
       {
         tickRate: defaultGameConfig.network.tickRate,
-        moveSpeed: defaultGameConfig.movement.speed,
-        acceleration: defaultGameConfig.movement.acceleration,
-        deceleration: defaultGameConfig.movement.deceleration,
-        turnSpeed: (defaultGameConfig.movement.turnSpeedDegrees * Math.PI) / 180,
-        angularAcceleration:
-          (defaultGameConfig.movement.angularAccelerationDegrees * Math.PI) / 180,
-        angularDeceleration:
-          (defaultGameConfig.movement.angularDecelerationDegrees * Math.PI) / 180,
+        moveSpeed: profile.movement.speed,
+        acceleration: profile.movement.acceleration,
+        deceleration: profile.movement.deceleration,
+        turnSpeed: (profile.movement.turnSpeedDegrees * Math.PI) / 180,
+        angularAcceleration: (profile.movement.angularAccelerationDegrees * Math.PI) / 180,
+        angularDeceleration: (profile.movement.angularDecelerationDegrees * Math.PI) / 180,
         arenaHalfWidth: defaultGameConfig.arena.halfWidth,
         arenaHalfDepth: defaultGameConfig.arena.halfDepth,
       },
@@ -123,6 +126,7 @@ describe('MatchScheduler locomotion', () => {
     const { rooms, room } = activeRoom();
     const scheduler = new MatchScheduler(rooms, defaultGameConfig, vi.fn());
     const participant = room.participants[0]!;
+    const profile = fighterProfileFor(defaultGameConfig, participant.fighterId);
     for (const sequence of [1, 2, 3]) {
       scheduler.enqueue(participant.participantId, {
         sequence,
@@ -143,7 +147,7 @@ describe('MatchScheduler locomotion', () => {
     scheduler.step(10);
     expect(participant.lastProcessedInput).toBe(3);
     expect(participant.inputQueue).toHaveLength(0);
-    expect(participant.velocity.x).toBeCloseTo(0.5, 6);
+    expect(participant.velocity.x).toBeCloseTo(profile.movement.acceleration / 60, 6);
   });
 
   it('rejects input beyond the configured sustained rate plus bounded burst', () => {
@@ -174,5 +178,32 @@ describe('MatchScheduler locomotion', () => {
         1_000,
       ),
     ).toThrow(/rate limit/i);
+  });
+
+  it('uses each participant authoritative movement profile in the same room', () => {
+    const rooms = new RoomRegistry(defaultGameConfig);
+    const first = rooms.create(
+      { sessionId: crypto.randomUUID(), displayName: 'Aster' },
+      { fighterId: 'aster-rime', paletteId: 'primary' },
+    );
+    const joined = rooms.join(
+      first.room.roomId,
+      { sessionId: crypto.randomUUID(), displayName: 'Sena' },
+      { fighterId: 'sena-gale', paletteId: 'alternate' },
+    );
+    const scheduler = new MatchScheduler(rooms, defaultGameConfig, vi.fn());
+    for (const participant of joined.room.participants) {
+      scheduler.enqueue(participant.participantId, {
+        sequence: 1,
+        clientTime: 1,
+        move: { x: 0, z: 1 },
+        facing: { ...participant.facing },
+      });
+    }
+    scheduler.step(1);
+    const [aster, sena] = joined.room.participants;
+    expect(aster!.velocity.z).toBeCloseTo(26 / 60, 6);
+    expect(sena!.velocity.z).toBeCloseTo(38 / 60, 6);
+    expect(sena!.velocity.z).toBeGreaterThan(aster!.velocity.z);
   });
 });

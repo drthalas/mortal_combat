@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 1,
+  "rosterVersion": "mk006c-roster-v1",
+  "configVersion": "mk006c-roster-v1",
+  "baseAsset": {
+    "manifestUrl": "/assets/fighters/kestrel-vale/manifest.json",
+    "glbUrl": "/assets/fighters/kestrel-vale/kestrel-vale.glb",
+    "bytes": 3086704,
+    "sha256": "a0d9c34b6b3074645c99e781839874ce32f8d5e21e6d40e4148f909f2eb0eae3"
+  },
+  "localAssetManifestPath": "assets/roster/mk006c-local-assets.json",
+  "provenancePath": "assets/roster/mk006c-provenance.json",
+  "budgets": {
+    "fighterCount": 4,
+    "paletteCountPerFighter": 2,
+    "sharedHeavyLoads": 1,
+    "newHeavyGitBytes": 0,
+    "maxModuleMeshesPerFighter": 8,
+    "maxModuleTrianglesPerFighter": 4000
+  },
+  "fighters": [
+    {
+      "fighterId": "aster-rime",
+      "displayName": "Aster Rime",
+      "archetype": "control",
+      "archetypeLabel": "Frost / Control",
+      "biography": "A boundary surveyor who reads pressure lines and redirects space through patient, crystalline guard work.",
+      "profileId": "aster-rime-mk006c-v1",
+      "proportions": { "width": 0.92, "height": 1.08, "depth": 0.96 },
+      "silhouetteModule": "rime-facets",
+      "palettes": {
+        "primary": {
+          "label": "Opal Slate",
+          "base": [0.72, 0.82, 0.9],
+          "secondary": [0.13, 0.2, 0.3],
+          "accent": [0.45, 0.9, 1],
+          "metal": [0.5, 0.62, 0.7],
+          "valueClass": "pale-facet"
+        },
+        "alternate": {
+          "label": "Graphite Mint",
+          "base": [0.72, 0.82, 0.78],
+          "secondary": [0.05, 0.09, 0.12],
+          "accent": [0.62, 1, 0.82],
+          "metal": [0.28, 0.38, 0.42],
+          "valueClass": "dark-facet"
+        }
+      }
+    },
+    {
+      "fighterId": "kestrel-vale",
+      "displayName": "Kestrel Vale",
+      "archetype": "aggression",
+      "archetypeLabel": "Flame / Aggression",
+      "biography": "A former freight-ring marshal who turns load-control discipline into relentless close-range pressure.",
+      "profileId": "kestrel-vale-mk006c-v1",
+      "proportions": { "width": 1.04, "height": 1, "depth": 1.02 },
+      "silhouetteModule": "vale-mantle",
+      "palettes": {
+        "primary": {
+          "label": "Coral Copper",
+          "base": [0.95, 0.78, 0.62],
+          "secondary": [0.55, 0.12, 0.08],
+          "accent": [1, 0.32, 0.08],
+          "metal": [0.5, 0.28, 0.12],
+          "valueClass": "warm-mantle"
+        },
+        "alternate": {
+          "label": "Ember Brass",
+          "base": [0.88, 0.82, 0.68],
+          "secondary": [0.14, 0.04, 0.04],
+          "accent": [0.95, 0.08, 0.03],
+          "metal": [0.38, 0.24, 0.08],
+          "valueClass": "dark-ember"
+        }
+      }
+    },
+    {
+      "fighterId": "orun-coil",
+      "displayName": "Orun Coil",
+      "archetype": "range",
+      "archetypeLabel": "Storm / Range",
+      "biography": "An atmospheric instrument keeper who controls distance through measured steps and conductor-ring discipline.",
+      "profileId": "orun-coil-mk006c-v1",
+      "proportions": { "width": 1.1, "height": 1.04, "depth": 1.07 },
+      "silhouetteModule": "coil-conductors",
+      "palettes": {
+        "primary": {
+          "label": "Indigo Brass",
+          "base": [0.62, 0.65, 0.72],
+          "secondary": [0.12, 0.09, 0.38],
+          "accent": [0.42, 0.65, 1],
+          "metal": [0.66, 0.48, 0.16],
+          "valueClass": "cloud-ring"
+        },
+        "alternate": {
+          "label": "Violet Gold",
+          "base": [0.76, 0.7, 0.58],
+          "secondary": [0.04, 0.05, 0.1],
+          "accent": [0.7, 0.25, 1],
+          "metal": [0.72, 0.6, 0.25],
+          "valueClass": "dark-conductor"
+        }
+      }
+    },
+    {
+      "fighterId": "sena-gale",
+      "displayName": "Sena Gale",
+      "archetype": "mobility",
+      "archetypeLabel": "Blade / Mobility",
+      "biography": "A wind-route courier whose paired compact edge tools frame fast movement without changing combat geometry.",
+      "profileId": "sena-gale-mk006c-v1",
+      "proportions": { "width": 0.9, "height": 1.02, "depth": 0.92 },
+      "silhouetteModule": "gale-paired-edges",
+      "palettes": {
+        "primary": {
+          "label": "Plum Silver",
+          "base": [0.78, 0.72, 0.82],
+          "secondary": [0.28, 0.05, 0.3],
+          "accent": [0.52, 0.92, 0.88],
+          "metal": [0.66, 0.7, 0.74],
+          "valueClass": "paired-light"
+        },
+        "alternate": {
+          "label": "Navy Rose",
+          "base": [0.9, 0.84, 0.72],
+          "secondary": [0.03, 0.07, 0.18],
+          "accent": [0.9, 0.32, 0.5],
+          "metal": [0.52, 0.42, 0.48],
+          "valueClass": "paired-dark"
+        }
+      }
+    }
+  ]
+}

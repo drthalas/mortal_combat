@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -49,7 +50,7 @@ describe('shared core boundary', () => {
   });
 });
 
-describe('MK-005/MK-006A/MK-006B scope boundary', () => {
+describe('MK-005/MK-006A/MK-006B/MK-006C scope boundary', () => {
   it('adds no unreviewed runtime dependency and permits only the declared fighter binaries', () => {
     const repositoryRoot = join(import.meta.dirname, '../..');
     const manifests = [
@@ -105,5 +106,34 @@ describe('MK-005/MK-006A/MK-006B scope boundary', () => {
         );
       }
     }
+  });
+
+  it('keeps MK-006C free of dependency, deployment, protected-roster, and heavy-binary drift', () => {
+    const repositoryRoot = join(import.meta.dirname, '../..');
+    const changed = execFileSync('git', ['status', '--porcelain=v1', '--untracked-files=all'], {
+      cwd: repositoryRoot,
+      encoding: 'utf8',
+    })
+      .trim()
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => line.slice(3));
+    expect(changed).not.toContain('pnpm-lock.yaml');
+    expect(
+      changed.filter((path) => /(?:^|\/)(?:package-lock\.json|yarn\.lock)$/u.test(path)),
+    ).toEqual([]);
+    expect(
+      changed.filter((path) =>
+        /(?:^|\/)(?:railway(?:\.json|\.toml)?|wrangler(?:\.jsonc?|\.toml)?|Procfile)$/iu.test(path),
+      ),
+    ).toEqual([]);
+    expect(
+      changed.filter((path) =>
+        /(?:sub[-_ ]?zero|scorpion|raiden|kitana|fatality|gore|dismember)/iu.test(path),
+      ),
+    ).toEqual([]);
+    expect(changed.filter((path) => /\.(?:glb|blend|png|jpe?g|webp|mp4)$/iu.test(path))).toEqual(
+      [],
+    );
   });
 });

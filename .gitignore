@@ -16,6 +16,7 @@ Thumbs.db
 test-results/
 playwright-report/
 output/
+.playwright-cli/
 *.blend1
 *.blend2
 *.blend@
@@ -24,3 +25,5 @@ assets/fighters/**/intermediate/
 assets/fighters/**/renders/frames/
 assets/fighters/**/*.gltf
 assets/fighters/**/*.bin
+.local-assets/
+.local-assets-backup/

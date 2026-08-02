@@ -28,6 +28,22 @@ export interface EvidenceMetrics {
   readonly crossClientEventMismatches?: number;
   readonly backwardTravelM?: number;
   readonly backwardTailJitterM?: number;
+  readonly macBackwardTravelM?: number;
+  readonly windowsBackwardTravelM?: number;
+  readonly macBackwardTailJitterM?: number;
+  readonly windowsBackwardTailJitterM?: number;
+  readonly macAssetReadyMs?: number;
+  readonly windowsAssetReadyMs?: number;
+  readonly macMinimumFps?: number;
+  readonly windowsMinimumFps?: number;
+  readonly macMaxBelow30Ms?: number;
+  readonly windowsMaxBelow30Ms?: number;
+  readonly maxHitStopMs?: number;
+  readonly maxCameraShakeMeters?: number;
+  readonly cameraShakeOffMaxMeters?: number;
+  readonly sceneCacheLoadCount?: number;
+  readonly physicalResourceEntries?: number;
+  readonly automationEscapeFallbacks?: number;
 }
 
 export interface ControlsEvidence {
@@ -187,8 +203,61 @@ export interface WindowsEvidenceRoute {
   readonly note: string;
 }
 
+export interface PointerLockEvidence {
+  readonly exactCanvas: boolean;
+  readonly cursorHidden: boolean;
+  readonly relativeDeltasOnly: boolean;
+  readonly nativeEscapeOnly: boolean;
+  readonly captureClickSuppressed: boolean;
+  readonly continuousSecondsPerDirection: number;
+  readonly directions: readonly ['up', 'down', 'left', 'right'];
+  readonly unexpectedExits: number;
+  readonly result: 'pass' | 'fail' | 'blocked';
+}
+
+export interface RosterMvpEvidence {
+  readonly rosterVersion: 'mk006c-roster-v1';
+  readonly fighters: readonly ['aster-rime', 'kestrel-vale', 'orun-coil', 'sena-gale'];
+  readonly palettesPerFighter: 2;
+  readonly previewedFighters: readonly string[];
+  readonly selectedPair: readonly [string, string];
+  readonly profilesObserved: readonly string[];
+  readonly selection: {
+    readonly confirmedBeforeRoomAction: boolean;
+    readonly serverLocked: boolean;
+    readonly reconnectPreserved: boolean;
+    readonly rematchPreserved: boolean;
+    readonly returnPreserved: boolean;
+    readonly invalidSelectionRejected: boolean;
+    readonly result: 'pass' | 'fail';
+  };
+  readonly mirror: {
+    readonly fighterId: string;
+    readonly paletteIds: readonly [string, string];
+    readonly distinctMarkerFallback: boolean;
+    readonly result: 'pass' | 'fail';
+  };
+  readonly locomotion: {
+    readonly authoritativePlayback: boolean;
+    readonly oneShotRestarts: number;
+    readonly rootMotionObserved: boolean;
+    readonly result: 'pass' | 'fail';
+  };
+  readonly storage: {
+    readonly policyVersion: 'mk006c-local-v1';
+    readonly primaryValid: boolean;
+    readonly backupValid: boolean;
+    readonly declaredEntries: 2;
+    readonly unexpectedHeavyFiles: number;
+    readonly trackedNewHeavyBytes: 0;
+    readonly result: 'pass' | 'fail';
+  };
+  readonly externalScreenshots: readonly string[];
+  readonly result: 'pass' | 'fail' | 'blocked';
+}
+
 export interface EvidenceRecord {
-  readonly feature: 'MK-004' | 'MK-005' | 'MK-006A' | 'MK-006B';
+  readonly feature: 'MK-004' | 'MK-005' | 'MK-006A' | 'MK-006B' | 'MK-006C';
   readonly build: string;
   readonly protocolVersion: number;
   readonly configIdentity: string;
@@ -201,6 +270,8 @@ export interface EvidenceRecord {
   readonly reconnect?: ReconnectEvidence;
   readonly impairment?: ImpairmentEvidence;
   readonly fighterAsset?: FighterAssetEvidence;
+  readonly pointerLock?: PointerLockEvidence;
+  readonly rosterMvp?: RosterMvpEvidence;
   readonly windowsRoute?: WindowsEvidenceRoute;
   readonly result: 'pass' | 'fail' | 'blocked';
   readonly deviations: readonly string[];

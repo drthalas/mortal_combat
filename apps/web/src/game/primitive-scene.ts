@@ -2,6 +2,7 @@ import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Engine } from '@babylonjs/core/Engines/engine';
 import { WebGPUEngine } from '@babylonjs/core/Engines/webgpuEngine';
+import { Ray } from '@babylonjs/core/Culling/ray';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -10,28 +11,38 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Scene } from '@babylonjs/core/scene';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 
+import {
+  resolveCameraObstructionDistance,
+  SmoothedCameraController,
+  type CameraConfig,
+} from '../input/camera-controller.js';
 import type { RenderParticipant } from '../net/replica/client-replica.js';
 import { FighterAnimationController } from './fighter-animation-controller.js';
 import {
   BabylonFighterAssetAdapter,
   FighterAssetCache,
+  applyRosterPalette,
   type BabylonFighterInstance,
 } from './fighter-asset-loader.js';
 import {
+  ROSTER_FIGHTER_MANIFEST_URL,
   loadRosterFighterManifest,
   type FighterAssetManifest,
   type FighterSemantic,
 } from './fighter-definition.js';
+import { createFighterSilhouette, type FighterSilhouetteInstance } from './fighter-silhouette.js';
 import {
   FighterPresentationSystem,
   type FighterPresentationTelemetry,
 } from './fighter-presentation.js';
+import { fighterDefinition, loadRosterManifest, type RosterManifest } from './roster-definition.js';
 
 export type GraphicsPath = 'webgpu' | 'webgl2';
 
 export interface FighterAssetTelemetry {
   readonly assetId: 'kestrel-vale';
   readonly assetVersion?: string;
+  readonly rosterVersion?: string;
   readonly status: 'loading' | 'ready' | 'fallback';
   readonly loadCount: number;
   readonly fetchCount: number;
@@ -49,10 +60,12 @@ interface FighterPresentation {
   readonly anchor: TransformNode;
   readonly instance: BabylonFighterInstance;
   readonly controller: FighterAnimationController;
+  readonly silhouette: FighterSilhouetteInstance;
 }
 
 export class PrimitiveScene {
   private manifest: FighterAssetManifest | undefined;
+  private rosterManifest: RosterManifest | undefined;
   private assetCache:
     | FighterAssetCache<
         Awaited<ReturnType<BabylonFighterAssetAdapter['load']>>,
@@ -68,6 +81,8 @@ export class PrimitiveScene {
   private readonly assetLoadStartedAt = performance.now();
   private presentation: FighterPresentationSystem | undefined;
   private cameraBasePosition: Vector3;
+  private readonly cameraController: SmoothedCameraController;
+  private cameraDistance: number;
   private cameraShakeEnabled: boolean;
   private lastFrameAt = performance.now();
   private disposed = false;
@@ -80,9 +95,16 @@ export class PrimitiveScene {
     private readonly stateProvider: () => Map<string, RenderParticipant>,
     private readonly fallbackMeshes: Map<string, AbstractMesh>,
     public readonly graphicsPath: GraphicsPath,
+    private readonly cameraConfig: CameraConfig,
+    initialCameraYaw: number,
     cameraShakeEnabled: boolean,
   ) {
     this.cameraBasePosition = camera.position.clone();
+    this.cameraController = new SmoothedCameraController(cameraConfig, {
+      yaw: initialCameraYaw,
+      pitch: 0,
+    });
+    this.cameraDistance = cameraConfig.boomDistance;
     this.cameraShakeEnabled = cameraShakeEnabled;
   }
 
@@ -92,6 +114,8 @@ export class PrimitiveScene {
     stateProvider: () => Map<string, RenderParticipant>,
     arenaHalfWidth: number,
     arenaHalfDepth: number,
+    cameraConfig: CameraConfig,
+    initialCameraFacing: { readonly x: number; readonly z: number },
     cameraShakeEnabled = true,
   ): Promise<PrimitiveScene> {
     let engine: Engine | WebGPUEngine;
@@ -118,6 +142,8 @@ export class PrimitiveScene {
     const scene = new Scene(engine);
     scene.clearColor.set(0.025, 0.04, 0.065, 1);
     const camera = new FreeCamera('camera', new Vector3(0, 5, -7), scene);
+    // MK-006C owns all mouse-look input. Keep Babylon's built-in camera inputs detached.
+    camera.inputs.clear();
     camera.minZ = 0.1;
     camera.fov = 0.82;
     new HemisphericLight('hemispheric', new Vector3(0.2, 1, 0.1), scene).intensity = 0.9;
@@ -143,6 +169,7 @@ export class PrimitiveScene {
       const rail = MeshBuilder.CreateBox(name, { width, depth, height: 0.08 }, scene);
       rail.position.set(x, 0.04, z);
       rail.material = boundaryMaterial;
+      rail.metadata = { cameraObstruction: true };
     }
 
     const instance = new PrimitiveScene(
@@ -153,6 +180,8 @@ export class PrimitiveScene {
       stateProvider,
       new Map(),
       graphicsPath,
+      cameraConfig,
+      Math.atan2(initialCameraFacing.x, initialCameraFacing.z),
       cameraShakeEnabled,
     );
     void instance.initializeFighterAssets();
@@ -201,18 +230,29 @@ export class PrimitiveScene {
       ...(this.manifest === undefined
         ? {}
         : { assetVersion: this.manifest.assetVersion, glbBytes: this.manifest.glb.bytes }),
+      ...(this.rosterManifest === undefined
+        ? {}
+        : { rosterVersion: this.rosterManifest.rosterVersion }),
       ...(this.assetReadyMs === undefined ? {} : { readyMs: this.assetReadyMs }),
       ...(this.assetError === undefined ? {} : { error: this.assetError }),
     };
   }
 
   public movementBasis(): { forward: { x: number; z: number }; right: { x: number; z: number } } {
-    const local = this.stateProvider().get(this.localParticipantId);
-    const forward =
-      local === undefined
-        ? { x: Math.sin(this.camera.rotation.y), z: Math.cos(this.camera.rotation.y) }
-        : { x: local.facing.x, z: local.facing.z };
-    return { forward, right: { x: forward.z, z: -forward.x } };
+    return this.cameraController.basis;
+  }
+
+  public addCameraPointerDelta(deltaX: number, deltaY: number, sensitivity: number): void {
+    this.cameraController.addPointerDelta(deltaX, deltaY, sensitivity);
+  }
+
+  public get cameraTelemetry(): { readonly yaw: number; readonly pitch: number } {
+    const { yaw, pitch } = this.cameraController.state;
+    return { yaw, pitch };
+  }
+
+  public stopCameraMotion(): void {
+    this.cameraController.stop();
   }
 
   public setCameraShakeEnabled(enabled: boolean): void {
@@ -227,6 +267,7 @@ export class PrimitiveScene {
     for (const [participantId, fighter] of this.fighters) {
       this.presentation?.removeParticipant(participantId);
       fighter.controller.dispose();
+      fighter.silhouette.dispose();
       this.assetCache?.release(fighter.instance);
       fighter.anchor.dispose();
     }
@@ -241,9 +282,20 @@ export class PrimitiveScene {
 
   private async initializeFighterAssets(): Promise<void> {
     try {
-      const manifest = await loadRosterFighterManifest();
+      const [manifest, rosterManifest] = await Promise.all([
+        loadRosterFighterManifest(),
+        loadRosterManifest(),
+      ]);
       if (this.disposed) return;
+      if (
+        rosterManifest.baseAsset.manifestUrl !== ROSTER_FIGHTER_MANIFEST_URL ||
+        rosterManifest.baseAsset.glbUrl !== manifest.glb.url ||
+        rosterManifest.baseAsset.sha256 !== manifest.glb.sha256
+      ) {
+        throw new Error('Roster/base asset mismatch');
+      }
       this.manifest = manifest;
+      this.rosterManifest = rosterManifest;
       this.presentation = new FighterPresentationSystem(
         this.scene,
         manifest.presentation,
@@ -268,8 +320,17 @@ export class PrimitiveScene {
       this.scene,
     );
     const material = new StandardMaterial(`material-${participant.participantId}`, this.scene);
+    const rosterDefinition =
+      this.rosterManifest === undefined
+        ? undefined
+        : fighterDefinition(this.rosterManifest, participant.fighterId);
+    const palette = rosterDefinition?.palettes[participant.paletteId];
     material.diffuseColor =
-      participant.avatar === 'amber' ? new Color3(1, 0.48, 0.08) : new Color3(0.05, 0.75, 1);
+      palette === undefined
+        ? participant.avatar === 'amber'
+          ? new Color3(1, 0.48, 0.08)
+          : new Color3(0.05, 0.75, 1)
+        : new Color3(...palette.secondary);
     mesh.material = material;
     this.fallbackMeshes.set(participant.participantId, mesh);
     return mesh;
@@ -278,9 +339,11 @@ export class PrimitiveScene {
   private ensureFighter(participant: RenderParticipant): void {
     const cache = this.assetCache;
     const manifest = this.manifest;
+    const rosterManifest = this.rosterManifest;
     if (
       cache === undefined ||
       manifest === undefined ||
+      rosterManifest === undefined ||
       this.fighters.has(participant.participantId) ||
       this.pendingFighters.has(participant.participantId) ||
       this.failedFighters.has(participant.participantId)
@@ -303,8 +366,17 @@ export class PrimitiveScene {
         return;
       }
       try {
+        const definition = fighterDefinition(rosterManifest, participant.fighterId);
+        const palette = definition.palettes[participant.paletteId];
+        applyRosterPalette(result.instance, palette);
         const anchor = new TransformNode(`fighter-${participant.participantId}`, this.scene);
+        anchor.scaling.set(
+          definition.proportions.width,
+          definition.proportions.height,
+          definition.proportions.depth,
+        );
         for (const root of result.instance.entries.rootNodes) root.parent = anchor;
+        const silhouette = createFighterSilhouette(this.scene, anchor, definition, palette);
         const controller = new FighterAnimationController(
           result.instance.entries.animationGroups,
           manifest.clips,
@@ -313,6 +385,7 @@ export class PrimitiveScene {
           anchor,
           instance: result.instance,
           controller,
+          silhouette,
         });
         this.presentation?.registerMarker(
           participant.participantId,
@@ -343,6 +416,7 @@ export class PrimitiveScene {
       const fighter = this.fighters.get(participantId);
       if (fighter !== undefined) {
         fighter.controller.dispose();
+        fighter.silhouette.dispose();
         this.assetCache?.release(fighter.instance);
         fighter.anchor.dispose();
         this.fighters.delete(participantId);
@@ -354,6 +428,7 @@ export class PrimitiveScene {
     const now = performance.now();
     const deltaSeconds = Math.max(0, Math.min((now - this.lastFrameAt) / 1_000, 0.1));
     this.lastFrameAt = now;
+    this.cameraController.step(deltaSeconds);
     const participants = this.stateProvider();
     this.removeAbsentParticipants(participants);
     for (const [participantId, participant] of participants) {
@@ -391,14 +466,54 @@ export class PrimitiveScene {
 
     const local = participants.get(this.localParticipantId);
     if (local !== undefined) {
-      const facing = new Vector3(local.facing.x, 0, local.facing.z).normalize();
-      const target = new Vector3(local.position.x, 1.1, local.position.z);
-      const desired = target.subtract(facing.scale(6)).add(new Vector3(0, 3.7, 0));
-      this.cameraBasePosition = Vector3.Lerp(this.cameraBasePosition, desired, 0.12);
+      const cameraState = this.cameraController.state;
+      const basis = this.cameraController.basis;
+      const forward = new Vector3(basis.forward.x, 0, basis.forward.z);
+      const right = new Vector3(basis.right.x, 0, basis.right.z);
+      const target = new Vector3(
+        local.position.x,
+        this.cameraConfig.targetHeight,
+        local.position.z,
+      );
+      const lookTarget = target.add(forward.scale(this.cameraConfig.lookAhead));
+      const orbitDirection = forward
+        .scale(-Math.cos(cameraState.pitch))
+        .add(new Vector3(0, Math.sin(cameraState.pitch), 0))
+        .normalize();
+      const fullOffset = orbitDirection
+        .scale(this.cameraConfig.boomDistance)
+        .add(new Vector3(0, this.cameraConfig.verticalOffset, 0))
+        .add(right.scale(this.cameraConfig.shoulderOffset));
+      const fullDistance = fullOffset.length();
+      const pick = this.scene.pickWithRay(
+        new Ray(target, fullOffset.normalizeToNew(), fullDistance),
+        (mesh) => mesh.metadata?.cameraObstruction === true,
+        false,
+      );
+      const unobstructedDistance = resolveCameraObstructionDistance({
+        desiredDistance: fullDistance,
+        hitDistance: pick?.hit === true ? pick.distance : undefined,
+        minimumDistance: this.cameraConfig.minimumObstructionDistance,
+        padding: this.cameraConfig.obstructionPadding,
+      });
+      if (unobstructedDistance < this.cameraDistance) {
+        this.cameraDistance = unobstructedDistance;
+      } else {
+        this.cameraDistance = Math.min(
+          unobstructedDistance,
+          this.cameraDistance + this.cameraConfig.obstructionRestoreSpeed * deltaSeconds,
+        );
+      }
+      const desired = target.add(fullOffset.normalizeToNew().scale(this.cameraDistance));
+      this.cameraBasePosition = Vector3.Lerp(
+        this.cameraBasePosition,
+        desired,
+        1 - Math.exp(-10 * deltaSeconds),
+      );
       this.camera.position.copyFrom(
         this.cameraBasePosition.add(this.presentation?.cameraOffset(now) ?? Vector3.Zero()),
       );
-      this.camera.setTarget(target.add(facing.scale(1.2)));
+      this.camera.setTarget(lookTarget);
     }
     this.scene.render();
   }

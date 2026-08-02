@@ -1,6 +1,17 @@
 import { z } from 'zod';
 
-export const PROTOCOL_VERSION = 2 as const;
+export const PROTOCOL_VERSION = 3 as const;
+
+export const fighterIds = ['aster-rime', 'kestrel-vale', 'orun-coil', 'sena-gale'] as const;
+export const paletteIds = ['primary', 'alternate'] as const;
+export const fighterIdSchema = z.enum(fighterIds);
+export const paletteIdSchema = z.enum(paletteIds);
+export type FighterId = z.infer<typeof fighterIdSchema>;
+export type PaletteId = z.infer<typeof paletteIdSchema>;
+export interface FighterSelection {
+  readonly fighterId: FighterId;
+  readonly paletteId: PaletteId;
+}
 
 const idSchema = z.uuid();
 const requestIdSchema = z.string().min(1).max(64);
@@ -11,6 +22,10 @@ const inputVectorSchema = z
     z: z.number().finite().min(-1).max(1),
   })
   .strict();
+const facingIntentSchema = inputVectorSchema.refine((vector) => {
+  const length = Math.hypot(vector.x, vector.z);
+  return length >= 0.99 && length <= 1.01;
+}, 'Facing intent must be normalized');
 const stateVectorSchema = z
   .object({
     x: z.number().finite().min(-100).max(100),
@@ -56,8 +71,14 @@ export const helloMessageSchema = envelope(
 );
 
 export const listRoomsMessageSchema = envelope('list_rooms', emptyPayloadSchema);
-export const createRoomMessageSchema = envelope('create_room', emptyPayloadSchema);
-export const joinRoomMessageSchema = envelope('join_room', z.object({ roomId: idSchema }).strict());
+const fighterSelectionSchema = z
+  .object({ fighterId: fighterIdSchema, paletteId: paletteIdSchema })
+  .strict();
+export const createRoomMessageSchema = envelope('create_room', fighterSelectionSchema);
+export const joinRoomMessageSchema = envelope(
+  'join_room',
+  fighterSelectionSchema.extend({ roomId: idSchema }).strict(),
+);
 export const inputMessageSchema = envelope(
   'input',
   z
@@ -71,13 +92,38 @@ export const inputMessageSchema = envelope(
 );
 export const combatCommandMessageSchema = envelope(
   'combat_command',
-  z
-    .object({
-      sequence: sequenceSchema,
-      clientTime: z.number().finite().nonnegative(),
-      action: z.enum(['light', 'heavy', 'block_start', 'block_end']),
-    })
-    .strict(),
+  z.discriminatedUnion('action', [
+    z
+      .object({
+        sequence: sequenceSchema,
+        clientTime: z.number().finite().nonnegative(),
+        action: z.literal('light'),
+        facing: facingIntentSchema,
+      })
+      .strict(),
+    z
+      .object({
+        sequence: sequenceSchema,
+        clientTime: z.number().finite().nonnegative(),
+        action: z.literal('heavy'),
+        facing: facingIntentSchema,
+      })
+      .strict(),
+    z
+      .object({
+        sequence: sequenceSchema,
+        clientTime: z.number().finite().nonnegative(),
+        action: z.literal('block_start'),
+      })
+      .strict(),
+    z
+      .object({
+        sequence: sequenceSchema,
+        clientTime: z.number().finite().nonnegative(),
+        action: z.literal('block_end'),
+      })
+      .strict(),
+  ]),
 );
 export const requestRematchMessageSchema = envelope('request_rematch', emptyPayloadSchema);
 export const pingMessageSchema = envelope(
@@ -106,6 +152,8 @@ export const roomSummarySchema = z
   .object({
     roomId: idSchema,
     creatorName: z.string().min(1).max(24),
+    fighterId: fighterIdSchema,
+    paletteId: paletteIdSchema,
     mode: z.literal('primitive-1v1'),
     occupancy: z.number().int().min(0).max(2),
     capacity: z.literal(2),
@@ -186,6 +234,8 @@ export const participantSnapshotSchema = z
     participantId: idSchema,
     displayName: z.string().min(1).max(24),
     avatar: z.enum(['amber', 'cyan']),
+    fighterId: fighterIdSchema,
+    paletteId: paletteIdSchema,
     position: stateVectorSchema,
     velocity: stateVectorSchema,
     facing: stateVectorSchema,
@@ -237,6 +287,8 @@ export const errorCodeSchema = z.enum([
   'ALREADY_IDENTIFIED',
   'INVALID_GUEST_NAME',
   'ALREADY_IN_ROOM',
+  'INVALID_SELECTION',
+  'ROSTER_CONFIG_MISMATCH',
   'ROOM_NOT_FOUND',
   'ROOM_NOT_JOINABLE',
   'ROOM_FULL',
@@ -267,8 +319,47 @@ const serverEnvelope = <T extends string, S extends z.ZodType>(type: T, payload:
     })
     .strict();
 
+const profileAttackSchema = z
+  .object({
+    windupMs: z.number().int().positive(),
+    activeMs: z.number().int().positive(),
+    recoveryMs: z.number().int().nonnegative(),
+    cooldownMs: z.number().int().positive(),
+    range: z.number().positive(),
+    arcDegrees: z.number().positive().max(180),
+    healthDamage: z.number().positive().max(100),
+    blockedHealthDamage: z.number().nonnegative().max(100),
+    guardDamage: z.number().positive().max(100),
+  })
+  .strict();
+
+const fighterProfileSchema = z
+  .object({
+    fighterId: fighterIdSchema,
+    profileId: z.string().min(1).max(64),
+    movement: z
+      .object({
+        speed: z.number().positive(),
+        acceleration: z.number().positive(),
+        deceleration: z.number().positive(),
+        turnSpeedDegrees: z.number().positive(),
+        angularAccelerationDegrees: z.number().positive(),
+        angularDecelerationDegrees: z.number().positive(),
+      })
+      .strict(),
+    resources: z.object({ health: z.literal(100), guard: z.literal(100) }).strict(),
+    attackStartupTurnDegrees: z.number().positive().max(180),
+    light: profileAttackSchema,
+    heavy: profileAttackSchema,
+  })
+  .strict();
+
 const sliceConfigSchema = z
   .object({
+    configIdentity: z.string().min(1).max(64),
+    rosterConfigVersion: z.literal('mk006c-roster-v1'),
+    profileId: z.string().min(1).max(64),
+    fighterProfiles: z.array(fighterProfileSchema).length(4),
     tickRate: z.number().int().positive(),
     snapshotRate: z.number().int().positive(),
     interpolationMs: z.number().int().positive(),
@@ -281,6 +372,34 @@ const sliceConfigSchema = z
     arenaHalfWidth: z.number().positive(),
     arenaHalfDepth: z.number().positive(),
     maxPendingInputs: z.number().int().positive().max(1_000),
+    attackStartupTurnRadians: z.number().positive().max(Math.PI),
+    camera: z
+      .object({
+        sensitivity: z.number().positive(),
+        minSensitivity: z.number().positive(),
+        maxSensitivity: z.number().positive(),
+        sensitivityStep: z.number().positive(),
+        yawRadiansPerPixel: z.number().positive(),
+        pitchRadiansPerPixel: z.number().positive(),
+        maxYawSpeedDegrees: z.number().positive(),
+        maxPitchSpeedDegrees: z.number().positive(),
+        yawAccelerationDegrees: z.number().positive(),
+        yawDecelerationDegrees: z.number().positive(),
+        pitchAccelerationDegrees: z.number().positive(),
+        pitchDecelerationDegrees: z.number().positive(),
+        minPitchDegrees: z.number().finite(),
+        maxPitchDegrees: z.number().finite(),
+        boomDistance: z.number().positive(),
+        targetHeight: z.number().positive(),
+        verticalOffset: z.number().positive(),
+        shoulderOffset: z.number().nonnegative(),
+        lookAhead: z.number().nonnegative(),
+        minimumObstructionDistance: z.number().positive(),
+        obstructionPadding: z.number().positive(),
+        obstructionRestoreSpeed: z.number().positive(),
+        maxStepSeconds: z.number().positive().max(0.1),
+      })
+      .strict(),
     countdownTicks: z.number().int().positive(),
     fightBannerTicks: z.number().int().positive(),
     roundDurationTicks: z.number().int().positive(),

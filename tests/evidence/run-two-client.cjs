@@ -4,67 +4,75 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 
 const remoteCdp =
+  process.env.MK006C_WINDOWS_CDP ??
   process.env.MK006B_WINDOWS_CDP ??
   process.env.MK006A_WINDOWS_CDP ??
   process.env.MK005_WINDOWS_CDP ??
   process.env.MK004_WINDOWS_CDP ??
   'http://127.0.0.1:9223';
 const localUrl =
+  process.env.MK006C_LOCAL_URL ??
   process.env.MK006B_LOCAL_URL ??
   process.env.MK006A_LOCAL_URL ??
   process.env.MK005_LOCAL_URL ??
   process.env.MK004_LOCAL_URL ??
   'http://127.0.0.1:5173';
 const lanUrl =
+  process.env.MK006C_LAN_URL ??
   process.env.MK006B_LAN_URL ??
   process.env.MK006A_LAN_URL ??
   process.env.MK005_LAN_URL ??
   process.env.MK004_LAN_URL ??
   'http://192.168.1.72:5173';
 const evidenceFeature = process.env.MK_EVIDENCE_FEATURE ?? 'MK-005';
-const collectFighterAsset = evidenceFeature === 'MK-006A' || evidenceFeature === 'MK-006B';
+const collectRosterMvp = evidenceFeature === 'MK-006C';
+const collectFighterAsset =
+  evidenceFeature === 'MK-006A' || evidenceFeature === 'MK-006B' || collectRosterMvp;
 const collectRosterFighter = evidenceFeature === 'MK-006B';
-const fighterAssetId = collectRosterFighter ? 'kestrel-vale' : 'prototype-vanguard';
+const fighterAssetId =
+  collectRosterFighter || collectRosterMvp ? 'kestrel-vale' : 'prototype-vanguard';
 const fighterGlbFilename = `${fighterAssetId}.glb`;
 const fighterGlbResourceSuffix = `/assets/fighters/${fighterAssetId}/${fighterGlbFilename}`;
-const screenshotPrefix = collectRosterFighter ? 'mk006b' : 'mk006a';
-const fighterSemantics = collectRosterFighter
-  ? [
-      'idle',
-      'forward',
-      'backward',
-      'strafeLeft',
-      'strafeRight',
-      'turn',
-      'light',
-      'heavy',
-      'block',
-      'blockedHit',
-      'guardBreak',
-      'hitLeft',
-      'hitRight',
-      'knockout',
-      'reset',
-      'victory',
-      'defeat',
-    ]
-  : [
-      'idle',
-      'forward',
-      'backward',
-      'strafeLeft',
-      'strafeRight',
-      'turn',
-      'light',
-      'heavy',
-      'block',
-      'blockedHit',
-      'hit',
-      'knockout',
-      'reset',
-    ];
+const screenshotPrefix = collectRosterMvp ? 'mk006c' : collectRosterFighter ? 'mk006b' : 'mk006a';
+const fighterSemantics =
+  collectRosterFighter || collectRosterMvp
+    ? [
+        'idle',
+        'forward',
+        'backward',
+        'strafeLeft',
+        'strafeRight',
+        'turn',
+        'light',
+        'heavy',
+        'block',
+        'blockedHit',
+        'guardBreak',
+        'hitLeft',
+        'hitRight',
+        'knockout',
+        'reset',
+        'victory',
+        'defeat',
+      ]
+    : [
+        'idle',
+        'forward',
+        'backward',
+        'strafeLeft',
+        'strafeRight',
+        'turn',
+        'light',
+        'heavy',
+        'block',
+        'blockedHit',
+        'hit',
+        'knockout',
+        'reset',
+      ];
 const backwardHoldMs = Number(
-  process.env.MK006B_BACKWARD_HOLD_MS ??
+  process.env.MK006C_BACKWARD_HOLD_MS ??
+    process.env.MK006B_BACKWARD_HOLD_MS ??
     process.env.MK006A_BACKWARD_HOLD_MS ??
     process.env.MK005_BACKWARD_HOLD_MS ??
     10_000,
@@ -74,9 +82,35 @@ const artifactDirectory = path.resolve('output/playwright');
 const fighterEvidenceDirectory = path.resolve(`assets/fighters/${fighterAssetId}/evidence`);
 let remoteBrowser;
 let localBrowser;
+let automationEscapeFallbacks = 0;
+const serverHttpUrl =
+  process.env.MK006C_SERVER_HTTP_URL ??
+  process.env.MK006B_SERVER_HTTP_URL ??
+  process.env.MK006A_SERVER_HTTP_URL ??
+  process.env.MK005_SERVER_HTTP_URL ??
+  'http://127.0.0.1:3001';
+
+const mk006cFighters = [
+  ['aster-rime', 'Aster Rime'],
+  ['kestrel-vale', 'Kestrel Vale'],
+  ['orun-coil', 'Orun Coil'],
+  ['sena-gale', 'Sena Gale'],
+];
 
 function sleep(milliseconds) {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
+async function waitForPreviewReady(page, allowFallback = false) {
+  await page.waitForTimeout(75);
+  await page.waitForFunction(
+    (fallbackAllowed) => {
+      const status = document.querySelector('.preview-status')?.textContent;
+      return status === 'ready' || (fallbackAllowed && status === 'fallback');
+    },
+    allowFallback,
+    { timeout: 20_000 },
+  );
 }
 
 async function installSafeCollector(page) {
@@ -189,6 +223,8 @@ async function installSafeCollector(page) {
                   snapshot.serverTick < snapshot.match.fightBannerEndsAtTick,
                 participants: snapshot.participants.map((participant) => ({
                   avatar: participant.avatar,
+                  fighterId: participant.fighterId,
+                  paletteId: participant.paletteId,
                   position: participant.position,
                   velocity: participant.velocity,
                   facing: participant.facing,
@@ -244,12 +280,97 @@ async function installSafeCollector(page) {
   );
 }
 
-async function enterLobby(page, name) {
+async function enterLobby(
+  page,
+  name,
+  selection = { fighterId: 'kestrel-vale', paletteId: 'primary' },
+  previewAll = false,
+  allowPreviewFallback = false,
+) {
   await page.evaluate(() => sessionStorage.clear());
   await page.reload({ waitUntil: 'networkidle' });
   await page.getByLabel('Временное имя').fill(name);
   await page.getByRole('button', { name: 'Продолжить' }).click();
+  if (collectRosterMvp) {
+    await page.getByRole('heading', { name: 'Выберите бойца' }).waitFor();
+    const previewed = [];
+    if (previewAll) {
+      for (const [fighterId, displayName] of mk006cFighters) {
+        await page.locator('.fighter-card').filter({ hasText: displayName }).click();
+        for (const paletteId of ['primary', 'alternate']) {
+          await page.locator('.palette-selector button').filter({ hasText: paletteId }).click();
+          await waitForPreviewReady(page, allowPreviewFallback);
+        }
+        previewed.push(fighterId);
+      }
+    }
+    const displayName = mk006cFighters.find(
+      ([fighterId]) => fighterId === selection.fighterId,
+    )?.[1];
+    if (displayName === undefined)
+      throw new Error(`Unknown evidence fighter ${selection.fighterId}`);
+    await page.locator('.fighter-card').filter({ hasText: displayName }).click();
+    await page.locator('.palette-selector button').filter({ hasText: selection.paletteId }).click();
+    await waitForPreviewReady(page, allowPreviewFallback);
+    await page.getByRole('button', { name: 'Подтвердить бойца' }).click();
+    await page.getByText('LOCKED IN', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'К комнатам' }).click();
+    await page.getByRole('heading', { name: 'Открытые комнаты' }).waitFor();
+    return previewed;
+  }
   await page.getByRole('heading', { name: 'Открытые комнаты' }).waitFor();
+  return [];
+}
+
+async function selectFromCurrentScreen(page, selection) {
+  await page.getByRole('heading', { name: 'Выберите бойца' }).waitFor();
+  const displayName = mk006cFighters.find(([fighterId]) => fighterId === selection.fighterId)?.[1];
+  if (displayName === undefined) throw new Error(`Unknown evidence fighter ${selection.fighterId}`);
+  await page.locator('.fighter-card').filter({ hasText: displayName }).click();
+  await page.locator('.palette-selector button').filter({ hasText: selection.paletteId }).click();
+  await waitForPreviewReady(page);
+  await page.getByRole('button', { name: /(?:Подтвердить бойца|Выбор подтверждён)/u }).click();
+  await page.getByText('LOCKED IN', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'К комнатам' }).click();
+  await page.getByRole('heading', { name: 'Открытые комнаты' }).waitFor();
+}
+
+async function runRosterCoveragePair(macPage, windowsPage, macSelection, windowsSelection, label) {
+  await Promise.all([
+    selectFromCurrentScreen(macPage, macSelection),
+    selectFromCurrentScreen(windowsPage, windowsSelection),
+  ]);
+  await macPage.getByRole('button', { name: 'Создать игру' }).click();
+  await macPage.locator('canvas.game-canvas').waitFor();
+  await windowsPage.getByRole('button', { name: 'Найти игру' }).click();
+  await windowsPage.getByRole('button', { name: 'Подключиться' }).click();
+  await Promise.all([
+    windowsPage.locator('canvas.game-canvas').waitFor(),
+    waitForPhase(macPage, 'countdown'),
+    waitForPhase(windowsPage, 'countdown'),
+  ]);
+  await Promise.all([waitForPhase(macPage, 'fighting'), waitForPhase(windowsPage, 'fighting')]);
+  await Promise.all([captureArena(macPage), captureArena(windowsPage)]);
+  await Promise.all([waitForFighterAsset(macPage, 2), waitForFighterAsset(windowsPage, 2)]);
+  const snapshot = await latestSnapshot(macPage);
+  const hooks = await macPage.getByTestId('fighter-presentation-hooks').textContent();
+  await Promise.all([
+    macPage.screenshot({ path: evidenceScreenshot(`mk006c-mac-${label}.png`) }),
+    windowsPage.screenshot({ path: evidenceScreenshot(`mk006c-windows-${label}.png`) }),
+  ]);
+  await Promise.all([releaseArena(macPage), releaseArena(windowsPage)]);
+  await macPage.getByRole('button', { name: 'Вернуться в lobby' }).click();
+  await Promise.all([
+    macPage.getByRole('heading', { name: 'Выберите бойца' }).waitFor(),
+    windowsPage.getByRole('heading', { name: 'Выберите бойца' }).waitFor(),
+  ]);
+  return {
+    selections: snapshot?.participants.map(({ fighterId, paletteId }) => ({
+      fighterId,
+      paletteId,
+    })),
+    markerCount: Number(/MARKERS\s+(\d+)/u.exec(hooks ?? '')?.[1] ?? 0),
+  };
 }
 
 function fighterCard(page, name) {
@@ -406,7 +527,10 @@ async function waitForFighterAsset(page, instanceCount, timeoutMs = 20_000) {
 }
 
 function evidenceScreenshot(name) {
-  return path.join(collectFighterAsset ? fighterEvidenceDirectory : artifactDirectory, name);
+  return path.join(
+    collectFighterAsset && !collectRosterMvp ? fighterEvidenceDirectory : artifactDirectory,
+    name,
+  );
 }
 
 async function waitForPhase(page, phase, timeoutMs = 10_000) {
@@ -428,19 +552,116 @@ async function waitForFighter(page, name, predicate, timeoutMs = 5_000) {
   throw new Error(`Timed out waiting for fighter state: ${name}`);
 }
 
+async function waitForIdleWhileFighting(page, name, timeoutMs = 2_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if ((await latestSnapshot(page))?.phase !== 'fighting') return false;
+    if ((await fighterState(page, name)).action === 'idle') return true;
+    await sleep(50);
+  }
+  throw new Error(`Timed out waiting for combat idle: ${name}`);
+}
+
 async function holdKeys(page, keys, milliseconds) {
   for (const key of keys) await page.keyboard.down(key);
   await page.waitForTimeout(milliseconds);
   for (const key of [...keys].reverse()) await page.keyboard.up(key);
 }
 
+async function captureArena(page) {
+  if (
+    await page.evaluate(
+      () => document.pointerLockElement === document.querySelector('canvas.game-canvas'),
+    )
+  ) {
+    return;
+  }
+  const action = page.getByRole('button', { name: /Нажмите, чтобы (?:начать|продолжить)/u });
+  await action.waitFor({ state: 'visible', timeout: 10_000 });
+  await page.bringToFront();
+  await action.click();
+  await page.waitForFunction(
+    () => document.pointerLockElement === document.querySelector('canvas.game-canvas'),
+    undefined,
+    { timeout: 5_000 },
+  );
+}
+
+async function releaseArena(page) {
+  const locked = await page.evaluate(
+    () => document.pointerLockElement === document.querySelector('canvas.game-canvas'),
+  );
+  if (!locked) return;
+  await page.keyboard.press('Escape');
+  try {
+    await page.waitForFunction(() => document.pointerLockElement === null, undefined, {
+      timeout: 1_000,
+    });
+  } catch {
+    automationEscapeFallbacks += 1;
+    await page.evaluate(() => document.exitPointerLock());
+    await page.waitForFunction(() => document.pointerLockElement === null, undefined, {
+      timeout: 2_000,
+    });
+  }
+}
+
+async function pointerLockSummary(page) {
+  return page.evaluate(() => {
+    const canvas = document.querySelector('canvas.game-canvas');
+    const telemetry =
+      document.querySelector('[data-testid="dev-control-telemetry"]')?.textContent ?? '';
+    return {
+      exactCanvas: document.pointerLockElement === canvas,
+      cursorHidden: getComputedStyle(canvas).cursor === 'none',
+      relativeDeltasOnly: telemetry.includes('ABS COORDS IGNORED'),
+      pointerErrors: Number(/ERR\s+(\d+)/u.exec(telemetry)?.[1] ?? 0),
+      lastExitReason: /EXIT\s+([^·]+)/u.exec(telemetry)?.[1]?.trim() ?? 'none',
+    };
+  });
+}
+
+async function exerciseRelativeLook(page, secondsPerDirection = 10) {
+  const directions = [
+    ['up', 0, -5],
+    ['down', 0, 5],
+    ['left', -5, 0],
+    ['right', 5, 0],
+  ];
+  const results = {};
+  for (const [name, movementX, movementY] of directions) {
+    const startedAt = Date.now();
+    while (Date.now() - startedAt < secondsPerDirection * 1_000) {
+      await page.evaluate(
+        ({ movementX: x, movementY: y }) => {
+          document.dispatchEvent(new MouseEvent('mousemove', { movementX: x, movementY: y }));
+        },
+        { movementX, movementY },
+      );
+      await page.waitForTimeout(100);
+    }
+    results[name] = await pointerLockSummary(page);
+    if (!results[name].exactCanvas) throw new Error(`Pointer Lock exited during ${name} sweep`);
+  }
+  return results;
+}
+
 async function setCameraShake(page, enabled) {
   const toggle = page.getByTestId('camera-shake-toggle');
   const expected = String(enabled);
+  const hadPointerLock = await page.evaluate(
+    () => document.pointerLockElement === document.querySelector('canvas.game-canvas'),
+  );
+  if (hadPointerLock) {
+    await releaseArena(page);
+  }
   if ((await toggle.getAttribute('aria-pressed')) !== expected) await toggle.click();
   const deadline = Date.now() + 1_000;
   while (Date.now() < deadline) {
-    if ((await toggle.getAttribute('aria-pressed')) === expected) return;
+    if ((await toggle.getAttribute('aria-pressed')) === expected) {
+      if (hadPointerLock) await captureArena(page);
+      return;
+    }
     await page.waitForTimeout(25);
   }
   throw new Error(`Camera-shake preference did not become ${expected}`);
@@ -575,9 +796,11 @@ async function positionForCombat(observerPage, moverPage) {
 async function heavyUntilRoundEnds(attackerPage, maxAttacks = 8) {
   let attacks = 0;
   while ((await latestSnapshot(attackerPage))?.phase === 'fighting' && attacks < maxAttacks) {
-    await attackerPage.locator('canvas.game-canvas').click({ button: 'right' });
+    if (!(await waitForIdleWhileFighting(attackerPage, 'Mac-Mini'))) break;
+    await attackerPage.waitForTimeout(50);
+    await attackerPage.keyboard.press('e');
     attacks += 1;
-    await attackerPage.waitForTimeout(950);
+    await attackerPage.waitForTimeout(150);
   }
   await waitForPhase(attackerPage, 'round_result');
   return attacks;
@@ -593,9 +816,16 @@ async function runFallbackSmoke(browser) {
   await page.route(`**/${fighterGlbFilename}`, (route) => route.abort('failed'));
   await installSafeCollector(page);
   await page.goto(localUrl, { waitUntil: 'networkidle' });
-  await enterLobby(page, 'Fallback-Smoke');
+  await enterLobby(
+    page,
+    'Fallback-Smoke',
+    { fighterId: 'kestrel-vale', paletteId: 'primary' },
+    false,
+    true,
+  );
   await page.getByRole('button', { name: 'Создать игру' }).click();
   await page.locator('canvas.game-canvas').waitFor();
+  if (collectRosterMvp) await captureArena(page);
   await page.getByTestId('fighter-asset-error').waitFor();
   const errorText = await page.getByTestId('fighter-asset-error').textContent();
   const before = await fighterState(page, 'Fallback-Smoke');
@@ -604,8 +834,11 @@ async function runFallbackSmoke(browser) {
   const after = await fighterState(page, 'Fallback-Smoke');
   const moved = Math.hypot(after.x - before.x, after.z - before.z) > 0.1;
   const canvasVisible = await page.locator('canvas.game-canvas').isVisible();
+  if (collectRosterMvp) await releaseArena(page);
   await page.getByRole('button', { name: 'Вернуться в lobby' }).click();
-  await page.getByRole('heading', { name: 'Открытые комнаты' }).waitFor();
+  await page
+    .getByRole('heading', { name: collectRosterMvp ? 'Выберите бойца' : 'Открытые комнаты' })
+    .waitFor();
   await context.close();
   return {
     status:
@@ -624,7 +857,9 @@ async function runFallbackSmoke(browser) {
     throw new Error('MK005_BACKWARD_HOLD_MS must be at least 10000');
   }
   fs.mkdirSync(artifactDirectory, { recursive: true });
-  if (collectFighterAsset) fs.mkdirSync(fighterEvidenceDirectory, { recursive: true });
+  if (collectFighterAsset && !collectRosterMvp) {
+    fs.mkdirSync(fighterEvidenceDirectory, { recursive: true });
+  }
   const startedAt = Date.now();
   remoteBrowser = await chromium.connectOverCDP(remoteCdp);
   const remoteContext = remoteBrowser.contexts()[0];
@@ -644,6 +879,8 @@ async function runFallbackSmoke(browser) {
   await macPage.goto(localUrl, { waitUntil: 'networkidle' });
 
   const consoleErrors = [];
+  let pointerLookEvidence;
+  let finalPointerLockEvidence;
   for (const [label, page] of [
     ['mac', macPage],
     ['windows', windowsPage],
@@ -654,10 +891,24 @@ async function runFallbackSmoke(browser) {
     page.on('pageerror', (error) => consoleErrors.push(`${label}: ${error.message}`));
   }
 
-  await enterLobby(macPage, 'Mac-Mini');
-  await enterLobby(windowsPage, 'Windows-Laptop');
+  const previewedFighters = await enterLobby(
+    macPage,
+    'Mac-Mini',
+    collectRosterMvp
+      ? { fighterId: 'aster-rime', paletteId: 'primary' }
+      : { fighterId: 'kestrel-vale', paletteId: 'primary' },
+    collectRosterMvp,
+  );
+  await enterLobby(
+    windowsPage,
+    'Windows-Laptop',
+    collectRosterMvp
+      ? { fighterId: 'orun-coil', paletteId: 'alternate' }
+      : { fighterId: 'kestrel-vale', paletteId: 'primary' },
+  );
   await macPage.getByRole('button', { name: 'Создать игру' }).click();
   await macPage.locator('canvas.game-canvas').waitFor();
+  if (collectRosterMvp) await captureArena(macPage);
   await macPage.getByText('Ожидание соперника', { exact: true }).waitFor();
   const macWaitingAsset = collectFighterAsset ? await waitForFighterAsset(macPage, 1) : undefined;
   const waitingVisible = await macPage
@@ -686,6 +937,9 @@ async function runFallbackSmoke(browser) {
   }
   const macBackwardSamples = await sampledHold(macPage, undefined, 'Mac-Mini', 's', backwardHoldMs);
   const macBackward = analyzeBackward(macBackwardSamples);
+  if (collectRosterMvp) {
+    pointerLookEvidence = { mac: await exerciseRelativeLook(macPage) };
+  }
   await macPage.screenshot({
     path: evidenceScreenshot(
       collectFighterAsset ? `${screenshotPrefix}-mac-waiting.png` : 'mk005-mac-waiting.png',
@@ -700,6 +954,7 @@ async function runFallbackSmoke(browser) {
     waitForPhase(windowsPage, 'countdown'),
   ]);
   await Promise.all([waitForPhase(macPage, 'fighting'), waitForPhase(windowsPage, 'fighting')]);
+  if (collectRosterMvp) await captureArena(windowsPage);
   if (collectFighterAsset) {
     await Promise.all([waitForFighterAsset(macPage, 2), waitForFighterAsset(windowsPage, 2)]);
     for (const [keys, duration] of [
@@ -714,8 +969,14 @@ async function runFallbackSmoke(browser) {
       await macPage.waitForTimeout(220);
     }
   }
+  if (collectRosterMvp) {
+    pointerLookEvidence = {
+      ...pointerLookEvidence,
+      windows: await exerciseRelativeLook(windowsPage),
+    };
+  }
   const diagnosticsStartedAt = Date.now();
-  const diagnosticsAtStart = await fetch('http://127.0.0.1:3001/diagnostics').then((response) =>
+  const diagnosticsAtStart = await fetch(`${serverHttpUrl}/diagnostics`).then((response) =>
     response.json(),
   );
 
@@ -735,13 +996,17 @@ async function runFallbackSmoke(browser) {
   }
   await positionForCombat(macPage, windowsPage);
 
-  if (collectRosterFighter) {
+  if (collectRosterFighter || collectRosterMvp) {
     await Promise.all([setCameraShake(macPage, false), setCameraShake(windowsPage, false)]);
     await macPage.waitForTimeout(300);
   }
 
   const beforeBlock = await fighterState(macPage, 'Windows-Laptop');
-  await windowsPage.keyboard.down('Shift');
+  if (collectRosterMvp) {
+    await windowsPage.mouse.down({ button: 'right' });
+  } else {
+    await windowsPage.keyboard.down('Shift');
+  }
   await waitForFighter(windowsPage, 'Windows-Laptop', (state) => state.action === 'blocking');
   await macPage.locator('canvas.game-canvas').click({ button: 'left' });
   const afterBlockedLight = await waitForFighter(
@@ -759,11 +1024,17 @@ async function runFallbackSmoke(browser) {
       }),
     ]);
   }
-  if (collectRosterFighter) {
+  if (collectRosterFighter || collectRosterMvp) {
     let guardBreakObserved = false;
     for (let attack = 0; attack < 4; attack += 1) {
+      await waitForFighter(macPage, 'Mac-Mini', (state) => state.action === 'idle');
+      await macPage.waitForTimeout(50);
       const beforeHeavy = await fighterState(windowsPage, 'Windows-Laptop');
-      await macPage.locator('canvas.game-canvas').click({ button: 'right' });
+      if (collectRosterMvp) {
+        await macPage.keyboard.press('e');
+      } else {
+        await macPage.locator('canvas.game-canvas').click({ button: 'right' });
+      }
       const afterHeavy = await waitForFighter(
         windowsPage,
         'Windows-Laptop',
@@ -785,10 +1056,14 @@ async function runFallbackSmoke(browser) {
     if (!guardBreakObserved)
       throw new Error('Guard break was not observed after blocked heavy attacks');
   }
-  await windowsPage.keyboard.up('Shift');
+  if (collectRosterMvp) {
+    await windowsPage.mouse.up({ button: 'right' });
+  } else {
+    await windowsPage.keyboard.up('Shift');
+  }
   await waitForFighter(windowsPage, 'Windows-Laptop', (state) => state.action === 'idle');
   await macPage.waitForTimeout(500);
-  if (collectRosterFighter) {
+  if (collectRosterFighter || collectRosterMvp) {
     await Promise.all([setCameraShake(macPage, true), setCameraShake(windowsPage, true)]);
     await macPage.waitForTimeout(300);
   }
@@ -830,6 +1105,13 @@ async function runFallbackSmoke(browser) {
       : []),
   ]);
 
+  if (collectRosterMvp) {
+    finalPointerLockEvidence = {
+      mac: await pointerLockSummary(macPage),
+      windows: await pointerLockSummary(windowsPage),
+    };
+    await Promise.all([releaseArena(macPage), releaseArena(windowsPage)]);
+  }
   await macPage.getByRole('button', { name: 'Реванш' }).click();
   await windowsPage.getByRole('button', { name: 'Реванш' }).click();
   await waitForPhase(macPage, 'countdown');
@@ -843,13 +1125,11 @@ async function runFallbackSmoke(browser) {
 
   const macHud = await macPage.locator('.match-shell').innerText();
   const windowsHud = await windowsPage.locator('.match-shell').innerText();
-  const diagnostics = await fetch('http://127.0.0.1:3001/diagnostics').then((response) =>
+  const diagnostics = await fetch(`${serverHttpUrl}/diagnostics`).then((response) =>
     response.json(),
   );
   const diagnosticsMeasuredAt = Date.now();
-  const health = await fetch('http://127.0.0.1:3001/health/live').then((response) =>
-    response.json(),
-  );
+  const health = await fetch(`${serverHttpUrl}/health/live`).then((response) => response.json());
   const macUserAgent = await macPage.evaluate(() => navigator.userAgent);
   const windowsUserAgent = await windowsPage.evaluate(() => navigator.userAgent);
   const macSnapshots = await collectedSnapshots(macPage);
@@ -864,11 +1144,39 @@ async function runFallbackSmoke(browser) {
     ? await fighterAssetSummary(windowsPage)
     : undefined;
 
-  await macPage.getByRole('button', { name: 'Вернуться в lobby' }).click();
-  await Promise.all([
-    macPage.getByRole('heading', { name: 'Открытые комнаты' }).waitFor(),
-    windowsPage.getByRole('heading', { name: 'Открытые комнаты' }).waitFor(),
-  ]);
+  let rosterCoverage;
+  if (collectRosterMvp) {
+    await macPage.getByRole('button', { name: 'Вернуться в lobby' }).click();
+    await Promise.all([
+      macPage.getByRole('heading', { name: 'Выберите бойца' }).waitFor(),
+      windowsPage.getByRole('heading', { name: 'Выберите бойца' }).waitFor(),
+    ]);
+    const remainingPair = await runRosterCoveragePair(
+      macPage,
+      windowsPage,
+      { fighterId: 'kestrel-vale', paletteId: 'primary' },
+      { fighterId: 'sena-gale', paletteId: 'alternate' },
+      'remaining-pair',
+    );
+    const mirrorPair = await runRosterCoveragePair(
+      macPage,
+      windowsPage,
+      { fighterId: 'kestrel-vale', paletteId: 'primary' },
+      { fighterId: 'kestrel-vale', paletteId: 'primary' },
+      'mirror',
+    );
+    rosterCoverage = { remainingPair, mirrorPair };
+    await selectFromCurrentScreen(macPage, {
+      fighterId: 'kestrel-vale',
+      paletteId: 'primary',
+    });
+  } else {
+    await macPage.getByRole('button', { name: 'Вернуться в lobby' }).click();
+    await Promise.all([
+      macPage.getByRole('heading', { name: 'Открытые комнаты' }).waitFor(),
+      windowsPage.getByRole('heading', { name: 'Открытые комнаты' }).waitFor(),
+    ]);
+  }
   await macPage.getByRole('button', { name: 'Найти игру' }).click();
   await macPage.waitForTimeout(250);
   const roomCountAfterLeave = await macPage.locator('.room-card').count();
@@ -951,6 +1259,18 @@ async function runFallbackSmoke(browser) {
     health,
     roomCountAfterLeave,
     consoleErrors,
+    ...(collectRosterMvp
+      ? {
+          rosterMvp: {
+            previewedFighters,
+            selectedPair: ['aster-rime', 'orun-coil'],
+            pointerLookEvidence,
+            finalPointerLockEvidence,
+            automationEscapeFallbacks,
+            rosterCoverage,
+          },
+        }
+      : {}),
     ...(collectFighterAsset
       ? {
           fighterAsset: {
