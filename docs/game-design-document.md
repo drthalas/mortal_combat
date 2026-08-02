@@ -287,6 +287,12 @@ The first playable slice uses a planar primitive arena and one shared full locom
 
 Validated `mk005-v1` values are 6 m/s maximum speed, 30 m/s² acceleration, 36 m/s² deceleration, 300°/s turn speed, 1,440°/s² angular acceleration, and 1,800°/s² angular deceleration. These values passed the required physical Mac/Windows slice test; they are an implementation baseline, not a silent freeze of future fighter-specific movement design.
 
+### 9.6 MK-006C camera-relative locomotion — Implemented / Ready for Review
+
+The MK-005 frozen-key basis is superseded for the local MVP by a continuously sampled horizontal camera-yaw basis. W/S/A/D always mean camera forward/backward/left/right, pitch never enters movement, diagonals are normalized, and movement remains independent from animated fighter facing. Camera yaw supplies a separate desired-facing/attack intent; backward and strafe therefore do not invert translation or force an instantaneous 180-degree turn.
+
+Server simulation, local prediction, and reconciliation use the same bounded participant transition and versioned selected-fighter movement profile. Animation playback follows authoritative planar speed within `0.72–1.25×`, translational semantics take priority over turn, one-shots are deduplicated, and root motion never moves the gameplay anchor. These values are local-MVP evidence baselines, not final balance.
+
 ## 10. Directional Combat System
 
 ### 10.1 Fundamental rule — Accepted / Frozen
@@ -549,6 +555,17 @@ Exact platform glyphs and remapping depend on the later technical phase. Prompts
 
 Key release, blur and pointer release clear held input. Keyboard focus and pointer hover states are visible in the fighting shell. Gamepad, remapping, dodge, parry, specials and other full-product bindings remain outside this slice.
 
+### 13.5 MK-006C desktop Pointer Lock subset — Implemented / Ready for Review
+
+- Arena start/resume click captures the exact canvas and is consumed without attack; native Escape releases and reveals the resume overlay.
+- While captured, yaw consumes only relative `movementX`, pitch only relative `movementY`; absolute cursor positions, Pointer Capture, Babylon built-in camera input, edge turning, and hard lock-on are absent.
+- W/S/A/D are current-camera forward/backward/left/right. LMB is light, RMB hold/release is block, and `E` is heavy.
+- Camera yaw and pitch are smoothed/bounded/data-driven. Default sensitivity is Owner-tuned to `0.85` with an accessible `0.25–2.00` slider in `0.05` steps.
+- Attack startup may turn only through a server-owned `12°` allowance toward captured camera intent and can still miss.
+- Development telemetry exposes exact lock ownership, change/error/exit facts, relative deltas, yaw/pitch, environment signals, and intended/predicted/authoritative motion without using private or absolute cursor data.
+
+This accepted local desktop mapping supersedes the narrower MK-005 pointer subset for implementation evidence. The complete-product gamepad/remapping/special-action map remains an open later design problem.
+
 ## 14. Fighter Roster
 
 ### 14.1 Roster principles — Accepted / Frozen
@@ -586,6 +603,21 @@ If Owner later replaces protected content, the prepared mapping is:
 | Kitana                          | Sena Gale                     | Fast paired-weapon pressure and limited readable projectile |
 
 Visual similarity is not legal permission. Replacement must not silently change Accepted combat behavior; any behavior change follows living-spec change control.
+
+### 14.4 MK-006C original local roster MVP — Implemented / Ready for Review
+
+ALE-344 authorizes a safe local roster-validation set that is separate from the first-family Railway naming decision:
+
+| Local identity | Local role       | MVP distinction                                                                           |
+| -------------- | ---------------- | ----------------------------------------------------------------------------------------- |
+| Aster Rime     | frost/control    | narrow/tall frame, asymmetric crystalline facets, deliberate movement, broad control arcs |
+| Kestrel Vale   | flame/aggression | mantle/collar/crest silhouette, faster pressure timing and stronger Guard pressure        |
+| Orun Coil      | storm/range      | broad conductor-ring silhouette, longest non-projectile heavy spacing and narrow arc      |
+| Sena Gale      | blade/mobility   | lean paired-edge silhouette, fastest movement/turn and shortest basic commitments         |
+
+All four are original project identities. They reuse one accepted Kestrel Vale GLB/rig/17-state inventory and add bounded instance-local proportions, non-colliding procedural modules, two value-aware palettes, and deterministic seat markers. They are not four final independent sculpts or official-character copies. The select flow requires confirmation before create/join, shows an actual local 3D preview and both locked choices, permits identical-fighter/identical-palette mirrors, preserves selection through reconnect/rematch, and returns to editable selection after a deliberate lobby return.
+
+Gameplay distinction is limited to versioned server-owned movement/turn and existing light/heavy timing/range/arc/damage/Guard parameters. No signature action, projectile, Energy, special, combo tree, or final balance was required to prove the local slice. The canonical Railway roster and any future production mapping remain controlled by their own Owner decision.
 
 ## 15. Arena Design
 
@@ -721,6 +753,12 @@ Guard break, KO/reset, victory and defeat. Small neutral hit/block cues, animati
 bounded disableable camera shake, and future-audio IDs improve readability but never decide hit,
 damage, Guard, round, or result. No special move, final arena, production audio, or additional roster
 fighter is implied by this proof.
+
+#### 17.4.2 MK-006C local roster presentation
+
+The character-select shell presents four cards, original biographies/archetype labels, two palette swatches per fighter, explicit confirmation, and a reusable actual-GLB preview. A latest-request guard prevents stale asynchronous preview loads from showing or submitting the wrong identity. In the arena, proportion, module shape/placement, material values, and seat markers distinguish identities beyond whole-body recolor while remaining presentation-only.
+
+The final physical matrix covered all four definitions, both palette sets, one identical primary/primary mirror, every match phase, block/Guard break/hit/KO/result presentation, and a safe movable capsule fallback. Final aesthetic/animation acceptance remains an Owner qualitative review; automated and screenshot evidence do not make that judgment.
 
 ## 18. Performance and Responsiveness Budgets
 
@@ -982,6 +1020,10 @@ Mac/WebGPU and Windows/WebGL2 while keeping MK-005 authority unchanged. It does 
 Accepted named fighters are authored, selected, licensed, balanced, or production-ready. Fighter
 selection, remaining roster identities and kits, production arena, special/Energy systems, full
 VFX/audio, gamepad, storage scaling, and Railway deployment remain later phases.
+
+### 24.3 MK-006C local-roster readiness boundary
+
+MK-006C proves the accepted desktop Pointer Lock/camera-relative control scheme, four original local definitions, character select, mirror handling, bounded server-authoritative basic profiles, full physical Mac/Windows two-client lifecycle, and a checksummed local primary/backup asset workflow. It adds no new heavy binary and does not claim four unique production sculpts, final character kits/balance, production arena, specials/Energy, gamepad, full VFX/audio, remote disaster recovery, Railway Bucket/Cloudflare, deployment, or public readiness.
 
 ## 25. Open Questions Summary
 

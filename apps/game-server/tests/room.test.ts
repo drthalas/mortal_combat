@@ -68,4 +68,41 @@ describe('RoomRegistry', () => {
     expect(closed?.status).toBe('closed');
     expect(rooms.get(created.room.roomId)).toBeUndefined();
   });
+
+  it('stores immutable selections atomically and exposes them in summaries and snapshots', () => {
+    const rooms = new RoomRegistry();
+    const host = rooms.create(
+      { sessionId: crypto.randomUUID(), displayName: 'Host' },
+      { fighterId: 'orun-coil', paletteId: 'alternate' },
+      1_000,
+    );
+    expect(rooms.list()[0]).toMatchObject({
+      fighterId: 'orun-coil',
+      paletteId: 'alternate',
+      occupancy: 1,
+    });
+    const guest = rooms.join(
+      host.room.roomId,
+      { sessionId: crypto.randomUUID(), displayName: 'Guest' },
+      { fighterId: 'sena-gale', paletteId: 'primary' },
+      2_000,
+    );
+    expect(guest.room.participants.map((participant) => participant.fighterId)).toEqual([
+      'orun-coil',
+      'sena-gale',
+    ]);
+    expect(rooms.detail(guest.room).participants).toMatchObject([
+      { fighterId: 'orun-coil', paletteId: 'alternate' },
+      { fighterId: 'sena-gale', paletteId: 'primary' },
+    ]);
+
+    const before = rooms.count();
+    expect(() =>
+      rooms.create({ sessionId: crypto.randomUUID(), displayName: 'Invalid' }, {
+        fighterId: 'unknown',
+        paletteId: 'primary',
+      } as never),
+    ).toThrow(/selection/i);
+    expect(rooms.count()).toBe(before);
+  });
 });

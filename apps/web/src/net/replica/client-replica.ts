@@ -1,9 +1,11 @@
 import {
   interpolateTransform,
+  normalizeVector,
   stepParticipant,
   type MovementIntent,
   type ParticipantMotionState,
   type ParticipantTransform,
+  type Vec2,
 } from '@mk/game-core';
 import type {
   CombatCommandMessage,
@@ -37,6 +39,10 @@ export interface RenderParticipant extends ParticipantMotionState {
   readonly participantId: string;
   readonly displayName: string;
   readonly avatar: 'amber' | 'cyan';
+  readonly fighterId: ParticipantSnapshot['fighterId'];
+  readonly paletteId: ParticipantSnapshot['paletteId'];
+  readonly profileId: string;
+  readonly moveSpeed: number;
   readonly connection: 'connected' | 'reconnecting';
   readonly health: number;
   readonly guard: number;
@@ -78,6 +84,7 @@ export class ClientReplica {
   private readonly metadata = new Map<string, ParticipantSnapshot>();
   private readonly presentationCues = new Map<string, FighterPresentationCue>();
   private local: ParticipantMotionState;
+  private authoritativeLocal: ParticipantMotionState | undefined;
   private currentMatch: MatchSnapshot;
   private currentServerTick: number;
   private presentedEventSequence: number;
@@ -94,6 +101,29 @@ export class ClientReplica {
       (participant) => participant.participantId === localParticipantId,
     );
     if (local === undefined) throw new Error('Initial snapshot does not contain local participant');
+    const localProfile = config.fighterProfiles.find(
+      (profile) => profile.fighterId === local.fighterId,
+    );
+    const localMovement = localProfile?.movement;
+    if (
+      localProfile?.profileId !== config.profileId ||
+      localMovement === undefined ||
+      localMovement.speed !== config.moveSpeed ||
+      localMovement.acceleration !== config.acceleration ||
+      localMovement.deceleration !== config.deceleration ||
+      Math.abs((localMovement.turnSpeedDegrees * Math.PI) / 180 - config.turnSpeed) > 1e-9 ||
+      Math.abs(
+        (localMovement.angularAccelerationDegrees * Math.PI) / 180 - config.angularAcceleration,
+      ) > 1e-9 ||
+      Math.abs(
+        (localMovement.angularDecelerationDegrees * Math.PI) / 180 - config.angularDeceleration,
+      ) > 1e-9 ||
+      Math.abs(
+        (localProfile.attackStartupTurnDegrees * Math.PI) / 180 - config.attackStartupTurnRadians,
+      ) > 1e-9
+    ) {
+      throw new Error('ROSTER_CONFIG_MISMATCH');
+    }
     this.sequence = local.lastProcessedInput;
     this.combatSequence = local.lastProcessedCombatCommand;
     this.local = {
@@ -101,6 +131,12 @@ export class ClientReplica {
       velocity: { ...local.velocity },
       facing: { ...local.facing },
       angularVelocity: local.angularVelocity,
+    };
+    this.authoritativeLocal = {
+      position: { ...this.local.position },
+      velocity: { ...this.local.velocity },
+      facing: { ...this.local.facing },
+      angularVelocity: this.local.angularVelocity,
     };
     this.currentMatch = initial.match;
     this.currentServerTick = initial.serverTick;
@@ -115,6 +151,11 @@ export class ClientReplica {
 
   public get localMotion(): ParticipantMotionState {
     return this.local;
+  }
+
+  public get authoritativeMotion(): ParticipantMotionState {
+    // Existing dev-session replicas can survive Vite HMR across this telemetry-only field addition.
+    return this.authoritativeLocal ?? this.local;
   }
 
   public get match(): MatchSnapshot {
@@ -161,11 +202,39 @@ export class ClientReplica {
   }
 
   public createCombatCommand(
+    action: 'light' | 'heavy',
+    facing: Vec2,
+    clientTime?: number,
+  ): Extract<CombatCommandMessage['payload'], { action: 'light' | 'heavy' }>;
+  public createCombatCommand(
+    action: 'block_start' | 'block_end',
+    clientTime?: number,
+  ): Extract<CombatCommandMessage['payload'], { action: 'block_start' | 'block_end' }>;
+  public createCombatCommand(
     action: CombatCommandMessage['payload']['action'],
-    clientTime = performance.now(),
+    facingOrClientTime: Vec2 | number = performance.now(),
+    requestedClientTime = performance.now(),
   ): CombatCommandMessage['payload'] {
     this.combatSequence += 1;
-    return { sequence: this.combatSequence, clientTime, action };
+    if (action === 'light' || action === 'heavy') {
+      const requestedFacing =
+        typeof facingOrClientTime === 'number' ? this.local.facing : facingOrClientTime;
+      const normalized = normalizeVector(requestedFacing);
+      const facing =
+        normalized.x === 0 && normalized.z === 0 ? { ...this.local.facing } : normalized;
+      return {
+        sequence: this.combatSequence,
+        clientTime:
+          typeof facingOrClientTime === 'number' ? facingOrClientTime : requestedClientTime,
+        action,
+        facing,
+      };
+    }
+    return {
+      sequence: this.combatSequence,
+      clientTime: typeof facingOrClientTime === 'number' ? facingOrClientTime : requestedClientTime,
+      action,
+    };
   }
 
   public applySnapshot(snapshot: WorldSnapshot): CombatEvent[] {
@@ -191,6 +260,12 @@ export class ClientReplica {
     this.pending = lifecycleReset
       ? []
       : this.pending.filter((input) => input.sequence > authoritative.lastProcessedInput);
+    this.authoritativeLocal = {
+      position: { ...authoritative.position },
+      velocity: { ...authoritative.velocity },
+      facing: { ...authoritative.facing },
+      angularVelocity: authoritative.angularVelocity,
+    };
     this.local = {
       position: { ...authoritative.position },
       velocity: { ...authoritative.velocity },
@@ -292,6 +367,10 @@ export class ClientReplica {
       this.presentationCues.delete(metadata.participantId);
     }
     const activeCue = this.presentationCues.get(metadata.participantId);
+    const profile = this.config.fighterProfiles.find(
+      (candidate) => candidate.fighterId === metadata.fighterId,
+    );
+    if (profile === undefined) throw new Error('ROSTER_CONFIG_MISMATCH');
     const outcome =
       this.currentMatch.phase === 'match_result' &&
       this.currentMatch.winnerParticipantId !== undefined
@@ -303,6 +382,10 @@ export class ClientReplica {
       participantId: metadata.participantId,
       displayName: metadata.displayName,
       avatar: metadata.avatar,
+      fighterId: metadata.fighterId,
+      paletteId: metadata.paletteId,
+      profileId: profile.profileId,
+      moveSpeed: profile.movement.speed,
       connection: metadata.connection,
       position: { ...motion.position },
       velocity: { ...motion.velocity },

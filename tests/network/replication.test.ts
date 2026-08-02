@@ -34,7 +34,11 @@ describe('authoritative replication', () => {
     const first = await identified(url, 'A');
     const second = await identified(url, 'B');
 
-    first.send({ v: PROTOCOL_VERSION, type: 'create_room', payload: {} });
+    first.send({
+      v: PROTOCOL_VERSION,
+      type: 'create_room',
+      payload: { fighterId: 'aster-rime', paletteId: 'primary' },
+    });
     const room = (await first.next('room_joined')).payload.room;
     const waitingFirst = await first.next('slice_started');
     const participantId = waitingFirst.payload.participantId;
@@ -66,7 +70,7 @@ describe('authoritative replication', () => {
     second.send({
       v: PROTOCOL_VERSION,
       type: 'join_room',
-      payload: { roomId: room.roomId },
+      payload: { roomId: room.roomId, fighterId: 'sena-gale', paletteId: 'alternate' },
     });
     await first.next('slice_started');
     await second.next('slice_started');

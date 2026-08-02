@@ -1,8 +1,14 @@
 import { randomUUID } from 'node:crypto';
 
-import type { AttackConfig, GameConfig } from '@mk/game-config';
+import {
+  fighterProfileFor,
+  type AttackConfig,
+  type FighterGameplayProfile,
+  type GameConfig,
+} from '@mk/game-config';
 import {
   attackPhaseAtTick,
+  boundedFacingTarget,
   isInsideFrontalArc,
   millisecondsToTicks,
   type AttackTiming,
@@ -121,6 +127,12 @@ export class CombatSystem {
         switch (command.action) {
           case 'light':
           case 'heavy': {
+            const profile = this.profile(participant);
+            participant.attackFacingTarget = boundedFacingTarget(
+              participant.facing,
+              command.facing,
+              (profile.attackStartupTurnDegrees * Math.PI) / 180,
+            );
             participant.action = {
               type: 'attacking',
               attack: command.action,
@@ -130,10 +142,7 @@ export class CombatSystem {
             };
             participant.cooldownUntilTick =
               room.serverTick +
-              millisecondsToTicks(
-                this.config.combat[command.action].cooldownMs,
-                this.config.network.tickRate,
-              );
+              millisecondsToTicks(profile[command.action].cooldownMs, this.config.network.tickRate);
             this.emit(room, {
               type: 'attack_started',
               actorParticipantId: participant.participantId,
@@ -162,7 +171,7 @@ export class CombatSystem {
         continue;
       }
       if (attacker.action.type !== 'attacking') continue;
-      const definition = this.config.combat[attacker.action.attack];
+      const definition = this.profile(attacker)[attacker.action.attack];
       const phase = attackPhaseAtTick(
         attacker.action.startedAtTick,
         room.serverTick,
@@ -170,6 +179,7 @@ export class CombatSystem {
       );
       if (phase === 'complete') {
         attacker.action = { type: 'idle' };
+        delete attacker.attackFacingTarget;
         continue;
       }
       attacker.action = { ...attacker.action, phase };
@@ -226,6 +236,7 @@ export class CombatSystem {
             room.serverTick +
             millisecondsToTicks(this.config.combat.guardBreakMs, this.config.network.tickRate),
         };
+        delete effect.target.attackFacingTarget;
         this.emit(room, {
           type: 'guard_broken',
           actorParticipantId: effect.attacker.participantId,
@@ -238,6 +249,7 @@ export class CombatSystem {
     for (const participant of knockedOut) {
       if (participant.action.type !== 'knocked_out') {
         participant.action = { type: 'knocked_out', atTick: room.serverTick };
+        delete participant.attackFacingTarget;
         this.emit(room, {
           type: 'knockout',
           targetParticipantId: participant.participantId,
@@ -299,6 +311,7 @@ export class CombatSystem {
     reason: 'knockout' | 'timeout' | 'double_ko' | 'tie_replay',
   ): void {
     if (room.match.phase !== 'fighting') return;
+    for (const participant of room.participants) delete participant.attackFacingTarget;
     if (winner !== undefined) winner.roundWins += 1;
     room.match.phase = 'round_result';
     room.match.phaseStartedAtTick = room.serverTick;
@@ -401,6 +414,10 @@ export class CombatSystem {
       activeTicks: millisecondsToTicks(definition.activeMs, this.config.network.tickRate),
       recoveryTicks: millisecondsToTicks(definition.recoveryMs, this.config.network.tickRate),
     };
+  }
+
+  private profile(participant: MutableParticipant): FighterGameplayProfile {
+    return fighterProfileFor(this.config, participant.fighterId);
   }
 
   private emit(room: MutableRoom, input: EventInput): void {

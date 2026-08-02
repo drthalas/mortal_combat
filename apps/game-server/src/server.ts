@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import Fastify from 'fastify';
 import WebSocket, { WebSocketServer } from 'ws';
 
-import { defaultGameConfig, type GameConfig } from '@mk/game-config';
+import { defaultGameConfig, fighterProfileFor, type GameConfig } from '@mk/game-config';
 import { millisecondsToTicks } from '@mk/game-core';
 import { createJsonLogger, type StructuredLogger } from '@mk/observability';
 import {
@@ -67,7 +67,7 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
   const build = options.build ?? 'development';
   const app = Fastify({ logger: false });
   const wss = new WebSocketServer({ noServer: true, maxPayload: config.network.maxMessageBytes });
-  const rooms = new RoomRegistry();
+  const rooms = new RoomRegistry(config);
   const sessions = new SessionRegistry(config.reconnect.windowMs);
   const socketsBySession = new Map<string, WebSocket>();
   const contexts = new Map<WebSocket, ConnectionContext>();
@@ -139,6 +139,8 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
       inputs: rooms.playableRooms().flatMap((room) =>
         room.participants.map((participant) => ({
           avatar: participant.avatar,
+          fighterId: participant.fighterId,
+          paletteId: participant.paletteId,
           accepted: participant.acceptedInputs,
           rejected: participant.rejectedInputs,
           lastEnqueued: participant.lastEnqueuedInput,
@@ -188,6 +190,11 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
     if (session.roomId === undefined || session.participantId === undefined) return undefined;
     const room = rooms.get(session.roomId);
     if (room === undefined || room.status === 'closed') return undefined;
+    const localParticipant = room.participants.find(
+      (participant) => participant.participantId === session.participantId,
+    );
+    if (localParticipant === undefined) return undefined;
+    const profile = fighterProfileFor(config, localParticipant.fighterId);
     return {
       v: PROTOCOL_VERSION,
       type: 'slice_started',
@@ -196,18 +203,30 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
         participantId: session.participantId,
         snapshot: snapshot ?? scheduler.snapshot(room.roomId),
         config: {
+          configIdentity: config.identity,
+          rosterConfigVersion: config.roster.configVersion,
+          profileId: profile.profileId,
+          fighterProfiles: config.roster.profiles.map((entry) => ({
+            ...entry,
+            movement: { ...entry.movement },
+            resources: { ...entry.resources },
+            light: { ...entry.light },
+            heavy: { ...entry.heavy },
+          })),
           tickRate: config.network.tickRate,
           snapshotRate: config.network.snapshotRate,
           interpolationMs: config.network.interpolationMs,
-          moveSpeed: config.movement.speed,
-          acceleration: config.movement.acceleration,
-          deceleration: config.movement.deceleration,
-          turnSpeed: (config.movement.turnSpeedDegrees * Math.PI) / 180,
-          angularAcceleration: (config.movement.angularAccelerationDegrees * Math.PI) / 180,
-          angularDeceleration: (config.movement.angularDecelerationDegrees * Math.PI) / 180,
+          moveSpeed: profile.movement.speed,
+          acceleration: profile.movement.acceleration,
+          deceleration: profile.movement.deceleration,
+          turnSpeed: (profile.movement.turnSpeedDegrees * Math.PI) / 180,
+          angularAcceleration: (profile.movement.angularAccelerationDegrees * Math.PI) / 180,
+          angularDeceleration: (profile.movement.angularDecelerationDegrees * Math.PI) / 180,
           arenaHalfWidth: config.arena.halfWidth,
           arenaHalfDepth: config.arena.halfDepth,
           maxPendingInputs: config.network.inputBurst,
+          attackStartupTurnRadians: (profile.attackStartupTurnDegrees * Math.PI) / 180,
+          camera: { ...config.camera },
           countdownTicks: millisecondsToTicks(config.round.countdownMs, config.network.tickRate),
           fightBannerTicks: millisecondsToTicks(
             config.round.fightBannerMs,
@@ -322,7 +341,7 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
         });
         break;
       case 'create_room': {
-        const created = rooms.create(session);
+        const created = rooms.create(session, message.payload);
         sessions.bindParticipant(
           session.sessionId,
           created.participant.participantId,
@@ -342,7 +361,7 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
         break;
       }
       case 'join_room': {
-        const joined = rooms.join(message.payload.roomId, session);
+        const joined = rooms.join(message.payload.roomId, session, message.payload);
         scheduler.activate(joined.room.roomId);
         sessions.bindParticipant(
           session.sessionId,

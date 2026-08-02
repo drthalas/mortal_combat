@@ -268,3 +268,60 @@ pipeline и presentation-only интеграцию, не начинает ост
 - Не добавлены dependencies/lockfiles, server/protocol/config changes, другие бойцы, special moves,
   production arena, full VFX/audio, Railway/deployment или публикация.
 - Статус фазы: `Ready for Review`; commit/push/PR/merge запрещены до отдельного Accepted / Frozen.
+
+## 2026-08-01 — MK-006C control baseline: Owner rejection remediation
+
+### Gate
+
+- Owner отклонил первый camera/control build из-за неверного W/S/A/D feel и vertical Pointer Lock escape.
+- Roster, character select и locomotion/content expansion остаются не начаты до явного вердикта `control baseline принят`.
+
+### Root cause и исправление
+
+- Старый `blur` transition переводил Pointer Lock state в `free`, выставлял release effect, а App вызывал `document.exitPointerLock()`; `visibilitychange(hidden)` повторял тот же путь. Этот application-owned release удалён.
+- Canvas теперь является единственным lock target. Старт/recapture выполняются через `Нажмите, чтобы начать` / `Нажмите, чтобы продолжить`; оба клика consumed и не атакуют. Native `Escape` остаётся нормальным release path.
+- Camera yaw/pitch используют только `MouseEvent.movementX/movementY`. Absolute client/screen/page/offset/drag coordinates и Pointer Capture отсутствуют; Babylon default camera inputs явно очищаются.
+- Development telemetry показывает exact lock element, change/error counts, last 20 relative deltas, yaw/pitch, exit reason, blur/visibility/leave signals и raw/basis/intended/predicted/authoritative movement vectors.
+- Movement basis теперь берётся только из horizontal camera yaw; fallback из animated/local fighter facing удалён. Точная Babylon XZ-матрица 0°/90°/180°/270° и все нормализованные диагонали покрыты tests; prediction/reconciliation продолжают использовать общий `stepParticipant` без tolerance inflation.
+
+### Текущий stop
+
+- Детерминированный replacement gate проходит; полный repository rerun и environment-classified Mac Mini/physical Windows evidence фиксируются в `specs/007-camera-roster-mvp/test-report.md`.
+- Codex in-app browser не выдаёт Pointer Lock и не может подтвердить confinement. Обязательны 10-секундные up/down/left/right sweeps в Mac Chrome и physical Windows Edge/Chrome.
+- Commit/push/PR/merge, Railway/deployment и roster остаются запрещены на этом gate.
+
+## 2026-08-01 — MK-006C local four-fighter roster slice
+
+### Owner gate and controls
+
+- Owner повторно принял replacement control baseline (`Accepted / Frozen for controls gate`) и разрешил продолжить фазу.
+- Default sensitivity умеренно снижена `1.00 → 0.85`; slider `0.25–2.00`, step `0.05`, mapping, Pointer Lock lifecycle, prediction/reconciliation и authority границы не менялись.
+- Final instrumented Mac Mini Chrome/WebGPU + physical Windows Edge/WebGL2 run повторил exact-canvas relative-only lock, 10-second up/down/left/right и backward tests без unexpected exit, reversal, tail jitter или correction p95; native manual classification уточнена Owner 2026-08-02.
+
+### Locomotion and roster
+
+- Animation controller теперь использует bounded authoritative-speed playback `0.72–1.25×`, translational priority/hysteresis и stable one-shot identity без runtime root motion.
+- Добавлены original local-MVP definitions Aster Rime, Kestrel Vale, Orun Coil и Sena Gale поверх одного accepted Kestrel GLB: instance-local proportions, procedural modules, две value-aware palettes и deterministic mirror markers.
+- Добавлен fighting-game character select с actual GLB preview, latest-request race guard, explicit confirmation, create/find/join, opponent lock, invalid/fallback handling и selection persistence через reconnect/rematch/return.
+- Protocol v3 и config `mk006c-v2` / `mk006c-roster-v1` требуют и реплицируют fighter/palette IDs. Server выбирает bounded movement/light/heavy profile и остаётся единственным authority для simulation, hit, resources, KO/result.
+
+### Storage and evidence
+
+- Versioned manifests фиксируют provenance, budgets, exact source/runtime bytes/checksums и future object keys. Новый heavy Git binary/LFS pointer отсутствует.
+- Non-destructive verifier/sync создал и подтвердил две distinct Mac Mini primary/backup копии; unsafe/root/home/repository/identical/symlink paths отклоняются, absolute roots не логируются.
+- Physical run покрыл four previews/two palettes, Aster/Orun full first-to-two match, Kestrel/Sena secondary room, identical Kestrel primary mirror, block/Guard break/42 matching events/rematch/reconnect/return/fallback. Оба HUD завершили на 60 FPS; Windows warm-up sub-30 interval `478.3 ms` ниже `5 s` gate.
+- Evidence: `tests/evidence/mk006c-2026-08-01.json`; screenshots остаются ignored external evidence.
+
+### Scope and stop
+
+- Не добавлены dependencies/lockfile, protected/extracted content, new heavy binary, special/projectile/Energy/final kits, production arena, full VFX/audio, Railway/Bucket/Cloudflare/deployment или publication action.
+- Фаза остановлена в `Ready for Review`. Owner qualitative visual/animation review и T084–T089 publication cycle остаются внешними gates; commit/push/PR/merge не выполнялись.
+
+## 2026-08-02 — MK-006C Owner acceptance and manual-test environment rule
+
+- Owner визуально принял и заморозил MK-006C со статусом `Accepted with test-environment rule`; функциональный scope не изменён.
+- Physical Windows laptop Edge/Chrome подтвердил native Pointer Lock confinement и four-axis camera behavior. Остальная функциональность, roster presentation и animation result приняты Owner.
+- Mac Mini interaction через Screen Sharing переклассифицирован как diagnostic/instrumented evidence: наблюдаемые cursor escape и сниженная плавность связаны с remote desktop environment, не закрываются как native Mac defect и не блокируют фазу.
+- Постоянное правило: Mac Mini — host/build/automation/headless/LAN preview; Owner Mac verdict — прямой physical MacBook Chrome; Owner Windows verdict — прямой physical Windows laptop Edge/Chrome. Screen Sharing/VM/remote desktop не заменяют physical verdict для mouse feel, Pointer Lock, camera, animations и visual latency.
+- Direct physical MacBook Chrome test обязателен в следующей interactive фазе. Railway, Cloudflare, deployment и следующая фаза остаются вне ALE-344.
+- Owner разрешил publication cycle; точные PR/commit/merge/main-sync результаты фиксируются в итоговом комментарии ALE-344.

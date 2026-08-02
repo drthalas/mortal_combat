@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "rosterVersion": "mk006c-roster-v1",
+  "rightsStatement": "All four roster identities, names, biographies, palettes, procedural modules, and configuration values are original project work. The shared Kestrel Vale source is the accepted MK-006B original asset; no official or extracted Mortal Kombat content, likeness, texture, animation, logo, or protected costume is used.",
+  "sharedSource": {
+    "provenanceId": "mk006b-kestrel-vale-original",
+    "manifestPath": "apps/web/public/assets/fighters/kestrel-vale/manifest.json",
+    "sourceSha256": "4436052178a5aa4884e49be8e99c78527725e22eedf632e7f2dc44b9c166dcc7",
+    "runtimeSha256": "a0d9c34b6b3074645c99e781839874ce32f8d5e21e6d40e4148f909f2eb0eae3",
+    "license": "project-original"
+  },
+  "fighters": [
+    {
+      "fighterId": "aster-rime",
+      "identitySource": "project-original",
+      "moduleSource": "procedural-project-code",
+      "protectedReferenceUsed": false
+    },
+    {
+      "fighterId": "kestrel-vale",
+      "identitySource": "project-original-mk006b",
+      "moduleSource": "procedural-project-code",
+      "protectedReferenceUsed": false
+    },
+    {
+      "fighterId": "orun-coil",
+      "identitySource": "project-original",
+      "moduleSource": "procedural-project-code",
+      "protectedReferenceUsed": false
+    },
+    {
+      "fighterId": "sena-gale",
+      "identitySource": "project-original",
+      "moduleSource": "procedural-project-code",
+      "protectedReferenceUsed": false
+    }
+  ]
+}

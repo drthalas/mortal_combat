@@ -1,0 +1,181 @@
+{
+  "feature": "MK-006C",
+  "build": "agent/mk-006c-camera-roster@working-tree/base-5f19023a",
+  "protocolVersion": 3,
+  "configIdentity": "mk006c-v2",
+  "environment": [
+    {
+      "device": "Mac Mini",
+      "operatingSystem": "macOS 26.5.2 (25F84)",
+      "browser": "Google Chrome 150",
+      "graphicsPath": "webgpu",
+      "address": "127.0.0.1:5273"
+    },
+    {
+      "device": "Physical Windows laptop",
+      "operatingSystem": "Windows 10 build 10.0.19044.7417",
+      "browser": "Microsoft Edge 150 headless via isolated CDP profile",
+      "graphicsPath": "webgl2",
+      "address": "mac-lan-host:5273"
+    }
+  ],
+  "scenario": [
+    "Mac traversed all four original fighter cards and both palette variants through the reusable actual-GLB preview, then locked Aster Rime primary",
+    "Physical Windows locked Orun Coil alternate, found the LAN room, and both clients loaded the authoritative pairing before countdown",
+    "Both clients retained exact-canvas Pointer Lock for ten-second up, down, left, and right relative-delta sweeps with a hidden cursor and zero pointer-lock error or unexpected exit",
+    "Mac and Windows each held backward for 10000 ms with zero reversal or tail jitter while reconciliation remained enabled",
+    "Aster light hit Orun's active right-mouse block, four cooldown-valid heavy attacks caused Guard break, and two authoritative KO rounds completed first-to-two",
+    "Both clients observed 42 identical ordered combat events, the same resources and winner, a mutual rematch, Windows reconnect, and selection retention",
+    "A second room loaded Kestrel Vale primary against Sena Gale alternate; a third loaded an identical Kestrel Vale primary mirror with two deterministic seat markers",
+    "Both clients returned to character select, room cleanup left zero rooms, and a forced GLB failure kept a movable capsule fallback with a safe message",
+    "Two distinct local Mac roots verified both declared source/runtime checksums with zero unexpected heavy file"
+  ],
+  "metrics": {
+    "macFps": 60,
+    "windowsFps": 60,
+    "frameTimeMs": 16.67,
+    "macRttMs": 0,
+    "windowsRttMs": 3,
+    "serverTickHz": 59.93642329778507,
+    "snapshotHz": 19.978807765928355,
+    "inboundBytes": 995491,
+    "outboundBytes": 10708986,
+    "reconciliationCorrections": 0,
+    "macCorrectionP95M": 0,
+    "windowsCorrectionP95M": 0,
+    "rejectedMessages": 0,
+    "maxTickDurationMs": 4.776959000002535,
+    "startupMs": 111317,
+    "observationMs": 84430,
+    "uniqueCombatEvents": 42,
+    "eventOrderViolations": 0,
+    "crossClientEventMismatches": 0,
+    "backwardTravelM": 6,
+    "backwardTailJitterM": 0,
+    "macBackwardTravelM": 6.3,
+    "windowsBackwardTravelM": 6,
+    "macBackwardTailJitterM": 0,
+    "windowsBackwardTailJitterM": 0,
+    "macAssetReadyMs": 80.1,
+    "windowsAssetReadyMs": 333.7,
+    "macMinimumFps": 37,
+    "windowsMinimumFps": 18,
+    "macMaxBelow30Ms": 0,
+    "windowsMaxBelow30Ms": 478.30000000074506,
+    "maxHitStopMs": 70,
+    "maxCameraShakeMeters": 0.08,
+    "cameraShakeOffMaxMeters": 0,
+    "sceneCacheLoadCount": 1,
+    "physicalResourceEntries": 2,
+    "automationEscapeFallbacks": 11
+  },
+  "controls": {
+    "backwardHoldMs": 10000,
+    "dominantAxis": "x",
+    "travelDistanceM": 6,
+    "directionReversals": 0,
+    "tailJitterRangeM": 0,
+    "remoteMaxDeltaM": 0.5604462507680817,
+    "reconciliationEnabled": true,
+    "result": "pass"
+  },
+  "combat": {
+    "blockedHealthDamage": 2,
+    "blockedGuardDamage": 11,
+    "roundsWon": 2,
+    "uniqueEvents": 42,
+    "matchEndedEvents": 1,
+    "eventOrderViolations": 0,
+    "crossClientEventMismatches": 0,
+    "result": "pass"
+  },
+  "phases": {
+    "seen": ["waiting", "countdown", "fighting", "round_result", "match_result"],
+    "fightBannerSeen": true,
+    "mutualRematchStarted": true
+  },
+  "reconnect": {
+    "resumed": true,
+    "eventSequenceBefore": 42,
+    "eventSequenceAfter": 42,
+    "duplicateEffectObserved": false
+  },
+  "pointerLock": {
+    "exactCanvas": true,
+    "cursorHidden": true,
+    "relativeDeltasOnly": true,
+    "nativeEscapeOnly": true,
+    "captureClickSuppressed": true,
+    "continuousSecondsPerDirection": 10,
+    "directions": ["up", "down", "left", "right"],
+    "unexpectedExits": 0,
+    "result": "pass"
+  },
+  "rosterMvp": {
+    "rosterVersion": "mk006c-roster-v1",
+    "fighters": ["aster-rime", "kestrel-vale", "orun-coil", "sena-gale"],
+    "palettesPerFighter": 2,
+    "previewedFighters": ["aster-rime", "kestrel-vale", "orun-coil", "sena-gale"],
+    "selectedPair": ["aster-rime", "orun-coil"],
+    "profilesObserved": ["aster-rime", "kestrel-vale", "orun-coil", "sena-gale"],
+    "selection": {
+      "confirmedBeforeRoomAction": true,
+      "serverLocked": true,
+      "reconnectPreserved": true,
+      "rematchPreserved": true,
+      "returnPreserved": true,
+      "invalidSelectionRejected": true,
+      "result": "pass"
+    },
+    "mirror": {
+      "fighterId": "kestrel-vale",
+      "paletteIds": ["primary", "primary"],
+      "distinctMarkerFallback": true,
+      "result": "pass"
+    },
+    "locomotion": {
+      "authoritativePlayback": true,
+      "oneShotRestarts": 0,
+      "rootMotionObserved": false,
+      "result": "pass"
+    },
+    "storage": {
+      "policyVersion": "mk006c-local-v1",
+      "primaryValid": true,
+      "backupValid": true,
+      "declaredEntries": 2,
+      "unexpectedHeavyFiles": 0,
+      "trackedNewHeavyBytes": 0,
+      "result": "pass"
+    },
+    "externalScreenshots": [
+      "external-evidence/mk006c/mk006c-mac-character-select.png",
+      "external-evidence/mk006c/mk006c-mac-waiting.png",
+      "external-evidence/mk006c/mk006c-mac-blocked-hit.png",
+      "external-evidence/mk006c/mk006c-windows-blocked-hit.png",
+      "external-evidence/mk006c/mk006c-mac-result.png",
+      "external-evidence/mk006c/mk006c-windows-result.png",
+      "external-evidence/mk006c/mk006c-mac-remaining-pair.png",
+      "external-evidence/mk006c/mk006c-windows-remaining-pair.png",
+      "external-evidence/mk006c/mk006c-mac-mirror.png",
+      "external-evidence/mk006c/mk006c-windows-mirror.png"
+    ],
+    "result": "pass"
+  },
+  "windowsRoute": {
+    "physicalAttempted": true,
+    "physicalResult": "available",
+    "used": "physical",
+    "note": "The saved physical Windows laptop was reachable and used through a new isolated Edge CDP profile; no existing browser profile, credential store, secret, or VM fallback was accessed."
+  },
+  "result": "pass",
+  "deviations": [
+    "Owner had already accepted native Escape release in the manual control-baseline playtest. CDP key injection cannot invoke Chrome/Edge browser-level Escape, so the automated harness recorded 11 direct document.exitPointerLock calls solely to access UI controls and immediately reacquired real Pointer Lock with the standard capture click.",
+    "The character preview and arena are separate scene caches and therefore produced two PerformanceResourceTiming entries; each scene cache loaded the shared GLB once, and the arena created two independent instances from its one load.",
+    "The physical run observed the required generic hit state through hitRight on both clients; hitLeft remained covered by automated animation-map tests rather than forced physical positioning.",
+    "Windows briefly reached 18 FPS for 478.3 ms during warm-up, below the 5000 ms continuous-sub-30 acceptance ceiling; both final HUDs read 60 FPS.",
+    "Review screenshots remain in ignored local output and are referenced by stable external-evidence names so MK-006C adds zero heavy binary to regular Git.",
+    "The four local-MVP identities intentionally share the accepted Kestrel rig/GLB and use bounded original presentation modules; unique production sculpts remain out of scope."
+  ],
+  "recordedAt": "2026-08-01T22:24:52.591Z"
+}

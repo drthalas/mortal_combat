@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { defaultGameConfig } from '@mk/game-config';
 import type { CombatEvent, MatchSnapshot, ParticipantSnapshot, WorldSnapshot } from '@mk/protocol';
 
 import { ClientReplica, directionalHitSemantic } from '../src/net/replica/client-replica.js';
@@ -18,6 +19,8 @@ function participant(
     participantId,
     displayName: participantId === localId ? 'Local' : 'Remote',
     avatar,
+    fighterId: 'kestrel-vale',
+    paletteId: 'primary',
     position: { x, z: 0 },
     velocity: { x: 0, z: 0 },
     facing: { x: avatar === 'amber' ? 1 : -1, z: 0 },
@@ -68,6 +71,24 @@ function snapshot(
 }
 
 const config = {
+  configIdentity: 'mk006c-test',
+  rosterConfigVersion: 'mk006c-roster-v1' as const,
+  profileId: 'kestrel-vale-mk006c-v1',
+  fighterProfiles: defaultGameConfig.roster.profiles.map((profile) =>
+    profile.fighterId === 'kestrel-vale'
+      ? {
+          ...profile,
+          movement: {
+            speed: 6,
+            acceleration: 30,
+            deceleration: 36,
+            turnSpeedDegrees: 300,
+            angularAccelerationDegrees: 1_440,
+            angularDecelerationDegrees: 1_800,
+          },
+        }
+      : profile,
+  ),
   tickRate: 60,
   snapshotRate: 20,
   interpolationMs: 100,
@@ -80,6 +101,8 @@ const config = {
   arenaHalfWidth: 8,
   arenaHalfDepth: 100,
   maxPendingInputs: 30,
+  attackStartupTurnRadians: (defaultGameConfig.combat.attackStartupTurnDegrees * Math.PI) / 180,
+  camera: { ...defaultGameConfig.camera },
   countdownTicks: 180,
   fightBannerTicks: 42,
   roundDurationTicks: 5_400,
@@ -88,6 +111,16 @@ const config = {
 };
 
 describe('ClientReplica', () => {
+  it('rejects flattened prediction facts that do not match the authoritative selected profile', () => {
+    expect(
+      () =>
+        new ClientReplica(localId, snapshot(0, 1_000, -2, 2, 0), {
+          ...config,
+          moveSpeed: config.moveSpeed + 1,
+        }),
+    ).toThrow(/ROSTER_CONFIG_MISMATCH/);
+  });
+
   it('predicts full local locomotion state immediately', () => {
     const replica = new ClientReplica(localId, snapshot(0, 1_000, -2, 2, 0), config);
     const command = replica.predict({ move: { x: 1, z: 0 }, facing: { x: 1, z: 0 } }, 1_001);
@@ -113,6 +146,23 @@ describe('ClientReplica', () => {
     expect(replica.pendingCount).toBe(1);
     expect(replica.correctionCount).toBe(1);
     expect(replica.correctionP95).toBeLessThan(0.15);
+  });
+
+  it('retains the last server motion separately from shared-math prediction and replay', () => {
+    const replica = new ClientReplica(localId, snapshot(0, 1_000, -2, 2, 0), config);
+    replica.predict({ move: { x: 0, z: 1 }, facing: { x: 0, z: 1 } }, 1_001);
+
+    expect(replica.localMotion.velocity.z).toBeGreaterThan(0);
+    expect(replica.authoritativeMotion.velocity).toEqual({ x: 0, z: 0 });
+
+    replica.applySnapshot(
+      snapshot(3, 1_050, -2, 2, 0, {
+        velocity: { x: 0, z: 0.25 },
+        facing: { x: 0, z: 1 },
+      }),
+    );
+    expect(replica.authoritativeMotion.velocity).toEqual({ x: 0, z: 0.25 });
+    expect(replica.localMotion.velocity.z).toBeGreaterThan(0.25);
   });
 
   it('holds backward for ten simulated seconds without sign oscillation or facing flip', () => {
@@ -233,7 +283,12 @@ describe('ClientReplica', () => {
       config,
     );
 
-    expect(replica.createCombatCommand('heavy', 1_010).sequence).toBe(8);
+    expect(replica.createCombatCommand('heavy', { x: 0, z: 1 }, 1_010)).toEqual({
+      sequence: 8,
+      clientTime: 1_010,
+      action: 'heavy',
+      facing: { x: 0, z: 1 },
+    });
     const next = snapshot(
       2,
       1_050,

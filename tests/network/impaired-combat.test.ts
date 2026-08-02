@@ -40,6 +40,9 @@ async function identified(url: string, name: string): Promise<WsTestClient> {
 
 describe('seeded impaired combat path', () => {
   it('keeps backward movement, block, damage, and event order authoritative at 100 ms / 2% loss', async () => {
+    const kestrel = defaultGameConfig.roster.profiles.find(
+      (profile) => profile.fighterId === 'kestrel-vale',
+    )!;
     running = createGameServer({
       port: 0,
       host: '127.0.0.1',
@@ -65,7 +68,11 @@ describe('seeded impaired combat path', () => {
     const first = await identified(proxyUrl, 'Impaired A');
     const second = await identified(proxyUrl, 'Impaired B');
 
-    first.send({ v: PROTOCOL_VERSION, type: 'create_room', payload: {} });
+    first.send({
+      v: PROTOCOL_VERSION,
+      type: 'create_room',
+      payload: { fighterId: 'kestrel-vale', paletteId: 'primary' },
+    });
     const room = (await first.next('room_joined')).payload.room;
     await first.next(
       'slice_started',
@@ -74,7 +81,7 @@ describe('seeded impaired combat path', () => {
     second.send({
       v: PROTOCOL_VERSION,
       type: 'join_room',
-      payload: { roomId: room.roomId },
+      payload: { roomId: room.roomId, fighterId: 'kestrel-vale', paletteId: 'alternate' },
     });
     await second.next('room_joined');
     const [firstStarted, secondStarted] = await Promise.all([
@@ -179,14 +186,19 @@ describe('seeded impaired combat path', () => {
     first.send({
       v: PROTOCOL_VERSION,
       type: 'combat_command',
-      payload: { sequence: 1, clientTime: 1, action: 'light' },
+      payload: {
+        sequence: 1,
+        clientTime: 1,
+        action: 'light',
+        facing: { x: 1, z: 0 },
+      },
     });
     const blocked = await first.next('snapshot', (message) =>
       message.payload.participants.some(
         (participant) =>
           participant.participantId === secondId &&
-          participant.health === 98 &&
-          participant.guard === 90,
+          participant.health === kestrel.resources.health - kestrel.light.blockedHealthDamage &&
+          participant.guard === kestrel.resources.guard - kestrel.light.guardDamage,
       ),
     );
     const blockedEvents = blocked.payload.match.recentEvents.filter(
@@ -211,7 +223,12 @@ describe('seeded impaired combat path', () => {
     first.send({
       v: PROTOCOL_VERSION,
       type: 'combat_command',
-      payload: { sequence: 2, clientTime: 2, action: 'light' },
+      payload: {
+        sequence: 2,
+        clientTime: 2,
+        action: 'light',
+        facing: { x: 1, z: 0 },
+      },
     });
     const roundResult = await first.next(
       'snapshot',

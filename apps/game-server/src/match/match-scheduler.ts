@@ -1,4 +1,4 @@
-import type { GameConfig } from '@mk/game-config';
+import { fighterProfileFor, type GameConfig } from '@mk/game-config';
 import { stepParticipant } from '@mk/game-core';
 import type { CombatCommandMessage, InputMessage, WorldSnapshot } from '@mk/protocol';
 
@@ -120,6 +120,13 @@ export class MatchScheduler {
           participant.lastProcessedInput = input.sequence;
         }
         if (participant.connection !== 'connected') continue;
+        const profile = fighterProfileFor(this.config, participant.fighterId);
+        const facingIntent =
+          participant.action.type === 'attacking' &&
+          participant.action.phase === 'windup' &&
+          participant.attackFacingTarget !== undefined
+            ? participant.attackFacingTarget
+            : participant.movementIntent.facing;
         const next = stepParticipant(
           {
             position: participant.position,
@@ -128,16 +135,16 @@ export class MatchScheduler {
             angularVelocity: participant.angularVelocity,
           },
           room.match.phase === 'waiting' || room.match.phase === 'fighting'
-            ? participant.movementIntent
+            ? { move: participant.movementIntent.move, facing: facingIntent }
             : { move: { x: 0, z: 0 }, facing: participant.facing },
           {
             tickRate: this.config.network.tickRate,
-            moveSpeed: this.config.movement.speed,
-            acceleration: this.config.movement.acceleration,
-            deceleration: this.config.movement.deceleration,
-            turnSpeed: (this.config.movement.turnSpeedDegrees * Math.PI) / 180,
-            angularAcceleration: (this.config.movement.angularAccelerationDegrees * Math.PI) / 180,
-            angularDeceleration: (this.config.movement.angularDecelerationDegrees * Math.PI) / 180,
+            moveSpeed: profile.movement.speed,
+            acceleration: profile.movement.acceleration,
+            deceleration: profile.movement.deceleration,
+            turnSpeed: (profile.movement.turnSpeedDegrees * Math.PI) / 180,
+            angularAcceleration: (profile.movement.angularAccelerationDegrees * Math.PI) / 180,
+            angularDeceleration: (profile.movement.angularDecelerationDegrees * Math.PI) / 180,
             arenaHalfWidth: this.config.arena.halfWidth,
             arenaHalfDepth: this.config.arena.halfDepth,
           },

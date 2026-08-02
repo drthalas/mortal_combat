@@ -5,74 +5,49 @@ export interface MovementBasis {
   readonly right: Vec2;
 }
 
-export type MovementCode =
-  'KeyW' | 'KeyA' | 'KeyS' | 'KeyD' | 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight';
+export type MovementCode = 'KeyW' | 'KeyA' | 'KeyS' | 'KeyD';
 
-const movementCodes = new Set<string>([
-  'KeyW',
-  'KeyA',
-  'KeyS',
-  'KeyD',
-  'ArrowUp',
-  'ArrowDown',
-  'ArrowLeft',
-  'ArrowRight',
-]);
-
-export function basisFromFacing(facing: Vec2): MovementBasis {
-  const forward = normalizeVector(facing);
-  const stableForward = forward.x === 0 && forward.z === 0 ? { x: 0, z: 1 } : forward;
-  return {
-    forward: stableForward,
-    right: { x: stableForward.z, z: -stableForward.x },
-  };
-}
+const movementCodes = new Set<string>(['KeyW', 'KeyA', 'KeyS', 'KeyD']);
 
 export class CameraRelativeInputSampler {
   private readonly held = new Set<MovementCode>();
-  private basis: MovementBasis | undefined;
 
-  public press(code: string, basis: MovementBasis): boolean {
+  public get axes(): { readonly forward: number; readonly right: number } {
+    return {
+      forward: (this.held.has('KeyW') ? 1 : 0) - (this.held.has('KeyS') ? 1 : 0),
+      right: (this.held.has('KeyD') ? 1 : 0) - (this.held.has('KeyA') ? 1 : 0),
+    };
+  }
+
+  public press(code: string): boolean {
     if (!movementCodes.has(code)) return false;
-    const movementCode = code as MovementCode;
-    if (!this.held.has(movementCode)) {
-      this.held.add(movementCode);
-      this.basis = basis;
-    }
+    this.held.add(code as MovementCode);
     return true;
   }
 
-  public release(code: string, basis: MovementBasis): boolean {
+  public release(code: string): boolean {
     if (!movementCodes.has(code)) return false;
     this.held.delete(code as MovementCode);
-    this.basis = this.held.size === 0 ? undefined : basis;
     return true;
   }
 
   public clear(): void {
     this.held.clear();
-    this.basis = undefined;
   }
 
-  public sample(currentFacing: Vec2, enabled: boolean): { move: Vec2; facing: Vec2 } {
-    if (!enabled || this.basis === undefined) {
+  public sample(
+    basis: MovementBasis,
+    currentFacing: Vec2,
+    enabled: boolean,
+  ): { move: Vec2; facing: Vec2 } {
+    if (!enabled) {
       return { move: { x: 0, z: 0 }, facing: currentFacing };
     }
-    const forwardAxis =
-      (this.held.has('KeyW') || this.held.has('ArrowUp') ? 1 : 0) -
-      (this.held.has('KeyS') || this.held.has('ArrowDown') ? 1 : 0);
-    const rightAxis =
-      (this.held.has('KeyD') || this.held.has('ArrowRight') ? 1 : 0) -
-      (this.held.has('KeyA') || this.held.has('ArrowLeft') ? 1 : 0);
+    const { forward: forwardAxis, right: rightAxis } = this.axes;
     const move = normalizeVector({
-      x: this.basis.forward.x * forwardAxis + this.basis.right.x * rightAxis,
-      z: this.basis.forward.z * forwardAxis + this.basis.right.z * rightAxis,
+      x: basis.forward.x * forwardAxis + basis.right.x * rightAxis,
+      z: basis.forward.z * forwardAxis + basis.right.z * rightAxis,
     });
-    const turnsTowardForwardDiagonal =
-      forwardAxis > 0 && rightAxis !== 0 && (move.x !== 0 || move.z !== 0);
-    return {
-      move,
-      facing: turnsTowardForwardDiagonal ? move : currentFacing,
-    };
+    return { move, facing: { ...basis.forward } };
   }
 }

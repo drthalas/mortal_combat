@@ -17,7 +17,7 @@
     "recordedAt"
   ],
   "properties": {
-    "feature": { "enum": ["MK-004", "MK-005", "MK-006A", "MK-006B"] },
+    "feature": { "enum": ["MK-004", "MK-005", "MK-006A", "MK-006B", "MK-006C"] },
     "build": { "type": "string", "minLength": 1 },
     "protocolVersion": { "type": "integer", "minimum": 1 },
     "configIdentity": { "type": "string", "minLength": 1 },
@@ -154,6 +154,172 @@
         "physicalResult": { "enum": ["available", "unavailable"] },
         "used": { "enum": ["physical", "vm-fallback"] },
         "note": { "type": "string", "minLength": 1 }
+      }
+    },
+    "pointerLock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "exactCanvas",
+        "cursorHidden",
+        "relativeDeltasOnly",
+        "nativeEscapeOnly",
+        "captureClickSuppressed",
+        "continuousSecondsPerDirection",
+        "directions",
+        "unexpectedExits",
+        "result"
+      ],
+      "properties": {
+        "exactCanvas": { "const": true },
+        "cursorHidden": { "const": true },
+        "relativeDeltasOnly": { "const": true },
+        "nativeEscapeOnly": { "const": true },
+        "captureClickSuppressed": { "const": true },
+        "continuousSecondsPerDirection": { "type": "number", "minimum": 10 },
+        "directions": {
+          "type": "array",
+          "prefixItems": [
+            { "const": "up" },
+            { "const": "down" },
+            { "const": "left" },
+            { "const": "right" }
+          ],
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "unexpectedExits": { "const": 0 },
+        "result": { "enum": ["pass", "fail", "blocked"] }
+      }
+    },
+    "rosterMvp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rosterVersion",
+        "fighters",
+        "palettesPerFighter",
+        "previewedFighters",
+        "selectedPair",
+        "profilesObserved",
+        "selection",
+        "mirror",
+        "locomotion",
+        "storage",
+        "externalScreenshots",
+        "result"
+      ],
+      "properties": {
+        "rosterVersion": { "const": "mk006c-roster-v1" },
+        "fighters": {
+          "type": "array",
+          "prefixItems": [
+            { "const": "aster-rime" },
+            { "const": "kestrel-vale" },
+            { "const": "orun-coil" },
+            { "const": "sena-gale" }
+          ],
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "palettesPerFighter": { "const": 2 },
+        "previewedFighters": {
+          "type": "array",
+          "minItems": 4,
+          "uniqueItems": true,
+          "items": { "enum": ["aster-rime", "kestrel-vale", "orun-coil", "sena-gale"] }
+        },
+        "selectedPair": {
+          "type": "array",
+          "items": { "enum": ["aster-rime", "kestrel-vale", "orun-coil", "sena-gale"] },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "profilesObserved": {
+          "type": "array",
+          "minItems": 4,
+          "uniqueItems": true,
+          "items": { "enum": ["aster-rime", "kestrel-vale", "orun-coil", "sena-gale"] }
+        },
+        "selection": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "confirmedBeforeRoomAction",
+            "serverLocked",
+            "reconnectPreserved",
+            "rematchPreserved",
+            "returnPreserved",
+            "invalidSelectionRejected",
+            "result"
+          ],
+          "properties": {
+            "confirmedBeforeRoomAction": { "const": true },
+            "serverLocked": { "const": true },
+            "reconnectPreserved": { "const": true },
+            "rematchPreserved": { "const": true },
+            "returnPreserved": { "const": true },
+            "invalidSelectionRejected": { "const": true },
+            "result": { "enum": ["pass", "fail"] }
+          }
+        },
+        "mirror": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["fighterId", "paletteIds", "distinctMarkerFallback", "result"],
+          "properties": {
+            "fighterId": {
+              "enum": ["aster-rime", "kestrel-vale", "orun-coil", "sena-gale"]
+            },
+            "paletteIds": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": { "type": "string", "minLength": 1 }
+            },
+            "distinctMarkerFallback": { "const": true },
+            "result": { "enum": ["pass", "fail"] }
+          }
+        },
+        "locomotion": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["authoritativePlayback", "oneShotRestarts", "rootMotionObserved", "result"],
+          "properties": {
+            "authoritativePlayback": { "const": true },
+            "oneShotRestarts": { "const": 0 },
+            "rootMotionObserved": { "const": false },
+            "result": { "enum": ["pass", "fail"] }
+          }
+        },
+        "storage": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "policyVersion",
+            "primaryValid",
+            "backupValid",
+            "declaredEntries",
+            "unexpectedHeavyFiles",
+            "trackedNewHeavyBytes",
+            "result"
+          ],
+          "properties": {
+            "policyVersion": { "const": "mk006c-local-v1" },
+            "primaryValid": { "const": true },
+            "backupValid": { "const": true },
+            "declaredEntries": { "const": 2 },
+            "unexpectedHeavyFiles": { "const": 0 },
+            "trackedNewHeavyBytes": { "const": 0 },
+            "result": { "enum": ["pass", "fail"] }
+          }
+        },
+        "externalScreenshots": {
+          "type": "array",
+          "minItems": 4,
+          "items": { "type": "string", "pattern": "^external-evidence/mk006c/" }
+        },
+        "result": { "enum": ["pass", "fail", "blocked"] }
       }
     },
     "fighterAsset": {
@@ -393,6 +559,20 @@
             "required": ["manifestSha256", "palettes", "presentation", "authority"]
           }
         }
+      }
+    },
+    {
+      "if": { "properties": { "feature": { "const": "MK-006C" } } },
+      "then": {
+        "required": [
+          "controls",
+          "combat",
+          "phases",
+          "reconnect",
+          "pointerLock",
+          "rosterMvp",
+          "windowsRoute"
+        ]
       }
     }
   ]

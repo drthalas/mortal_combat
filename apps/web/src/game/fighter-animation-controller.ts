@@ -19,8 +19,34 @@ export interface FighterAnimationInput {
   readonly angularVelocity: number;
   readonly action: ParticipantSnapshot['action'];
   readonly serverTick: number;
+  readonly moveSpeed?: number;
   readonly presentationCue?: FighterPresentationCue;
   readonly outcome?: FighterTerminalOutcome;
+}
+
+const translationalSemantics = new Set<FighterSemantic>([
+  'forward',
+  'backward',
+  'strafeLeft',
+  'strafeRight',
+]);
+
+function clamp(value: number, minimum: number, maximum: number): number {
+  return Math.min(maximum, Math.max(minimum, value));
+}
+
+export function locomotionPlaybackRate(
+  semantic: FighterSemantic,
+  velocity: FighterAnimationInput['velocity'],
+  moveSpeed = 6,
+): number {
+  if (!translationalSemantics.has(semantic)) return 1;
+  const normalizedSpeed = clamp(
+    Math.hypot(velocity.x, velocity.z) / Math.max(0.1, moveSpeed),
+    0,
+    1,
+  );
+  return 0.72 + normalizedSpeed * 0.53;
 }
 
 function activePresentationCue(input: FighterAnimationInput): FighterPresentationCue | undefined {
@@ -30,7 +56,10 @@ function activePresentationCue(input: FighterAnimationInput): FighterPresentatio
     : undefined;
 }
 
-export function selectFighterCue(input: FighterAnimationInput): FighterSemantic {
+export function selectFighterCue(
+  input: FighterAnimationInput,
+  previous?: FighterSemantic,
+): FighterSemantic {
   if (input.outcome !== undefined) return input.outcome;
   const presentationCue = activePresentationCue(input);
   if (presentationCue?.semantic === 'reset') return 'reset';
@@ -45,14 +74,46 @@ export function selectFighterCue(input: FighterAnimationInput): FighterSemantic 
   const forwardZ = facingLength > 0.0001 ? input.facing.z / facingLength : 1;
   const forwardSpeed = input.velocity.x * forwardX + input.velocity.z * forwardZ;
   const rightSpeed = input.velocity.x * forwardZ - input.velocity.z * forwardX;
-  if (Math.abs(input.angularVelocity) >= 0.15) return 'turn';
-  if (Math.hypot(input.velocity.x, input.velocity.z) >= 0.12) {
-    if (Math.abs(forwardSpeed) >= Math.abs(rightSpeed)) {
+  const translationSpeed = Math.hypot(input.velocity.x, input.velocity.z);
+  if (translationSpeed >= (translationalSemantics.has(previous ?? 'idle') ? 0.08 : 0.12)) {
+    const forwardMagnitude = Math.abs(forwardSpeed);
+    const rightMagnitude = Math.abs(rightSpeed);
+    if (
+      (previous === 'forward' || previous === 'backward') &&
+      Math.sign(forwardSpeed) === (previous === 'forward' ? 1 : -1) &&
+      forwardMagnitude >= rightMagnitude * 0.82
+    ) {
+      return previous;
+    }
+    if (
+      (previous === 'strafeLeft' || previous === 'strafeRight') &&
+      Math.sign(rightSpeed) === (previous === 'strafeRight' ? 1 : -1) &&
+      rightMagnitude >= forwardMagnitude * 0.82
+    ) {
+      return previous;
+    }
+    if (forwardMagnitude >= rightMagnitude) {
       return forwardSpeed >= 0 ? 'forward' : 'backward';
     }
     return rightSpeed >= 0 ? 'strafeRight' : 'strafeLeft';
   }
+  if (Math.abs(input.angularVelocity) >= 0.15) return 'turn';
   return 'idle';
+}
+
+function oneShotIdentity(
+  input: FighterAnimationInput,
+  semantic: FighterSemantic,
+): number | undefined {
+  const cue = activePresentationCue(input);
+  if (cue?.semantic === semantic) return cue.eventSequence;
+  if (input.action.type === 'attacking' && semantic === input.action.attack) {
+    return input.action.startedAtTick;
+  }
+  if (input.action.type === 'guard_break' && semantic === 'guardBreak')
+    return input.action.endsAtTick;
+  if (input.action.type === 'knocked_out' && semantic === 'knockout') return input.action.atTick;
+  return undefined;
 }
 
 interface Transition {
@@ -68,6 +129,8 @@ export class FighterAnimationController {
   private transition: Transition | undefined;
   private semantic: FighterSemantic | undefined;
   private cueSequence: number | undefined;
+  private desiredPlaybackRate = 1;
+  private currentPlaybackRate = 1;
   private holdUntilMs = 0;
   private playbackHeld = false;
 
@@ -94,10 +157,19 @@ export class FighterAnimationController {
     return this.semantic;
   }
 
+  public get playbackRate(): number {
+    return this.currentPlaybackRate;
+  }
+
+  public get isTransitioning(): boolean {
+    return this.transition !== undefined;
+  }
+
   public apply(input: FighterAnimationInput): void {
-    const semantic = selectFighterCue(input);
-    const cue = activePresentationCue(input);
-    const selectedCueSequence = cue?.semantic === semantic ? cue.eventSequence : undefined;
+    const semantic = selectFighterCue(input, this.semantic);
+    const selectedCueSequence = oneShotIdentity(input, semantic);
+    this.desiredPlaybackRate = locomotionPlaybackRate(semantic, input.velocity, input.moveSpeed);
+    if (!translationalSemantics.has(semantic)) this.currentPlaybackRate = 1;
     if (semantic === this.semantic && selectedCueSequence === this.cueSequence) return;
     const next = this.groups.get(semantic);
     if (next === undefined) throw new Error(`Missing fighter animation semantic ${semantic}`);
@@ -119,6 +191,7 @@ export class FighterAnimationController {
     }
     this.semantic = semantic;
     this.cueSequence = selectedCueSequence;
+    if (this.transition === undefined) this.currentPlaybackRate = this.desiredPlaybackRate;
   }
 
   public holdVisuals(durationMs: number, nowMs = performance.now()): void {
@@ -134,13 +207,21 @@ export class FighterAnimationController {
     const shouldHold = nowMs < this.holdUntilMs;
     if (shouldHold !== this.playbackHeld) {
       this.playbackHeld = shouldHold;
-      for (const group of new Set(this.groups.values())) group.speedRatio = shouldHold ? 0 : 1;
+      for (const group of new Set(this.groups.values())) {
+        group.speedRatio = shouldHold ? 0 : this.currentPlaybackRate;
+      }
     }
     if (shouldHold) return;
 
+    const clampedDelta = Math.max(0, Math.min(deltaSeconds, 0.1));
+    const playbackBlend = 1 - Math.exp(-10 * clampedDelta);
+    this.currentPlaybackRate +=
+      (this.desiredPlaybackRate - this.currentPlaybackRate) * playbackBlend;
+    for (const group of new Set(this.groups.values())) group.speedRatio = this.currentPlaybackRate;
+
     const transition = this.transition;
     if (transition === undefined) return;
-    transition.elapsedSeconds += Math.max(0, Math.min(deltaSeconds, 0.1));
+    transition.elapsedSeconds += clampedDelta;
     const progress = Math.min(1, transition.elapsedSeconds / transition.durationSeconds);
     for (const group of new Set(this.groups.values())) {
       const start = transition.startingWeights.get(group) ?? 0;
@@ -167,5 +248,7 @@ export class FighterAnimationController {
     this.transition = undefined;
     this.holdUntilMs = 0;
     this.playbackHeld = false;
+    this.desiredPlaybackRate = 1;
+    this.currentPlaybackRate = 1;
   }
 }

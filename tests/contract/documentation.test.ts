@@ -192,7 +192,58 @@ describe('documentation artifacts', () => {
     expect(rosterAsset.clients.every(({ maxBelow30Ms }) => maxBelow30Ms <= 5_000)).toBe(true);
     expect(rosterAsset.screenshots.every((path) => existsSync(path))).toBe(true);
 
-    for (const evidence of [mk004, mk005, mk006a, mk006b]) {
+    const mk006c = JSON.parse(
+      readFileSync('tests/evidence/mk006c-2026-08-01.json', 'utf8'),
+    ) as Record<string, unknown>;
+    expect(mk006c).toMatchObject({
+      feature: 'MK-006C',
+      protocolVersion: 3,
+      configIdentity: 'mk006c-v2',
+      pointerLock: {
+        exactCanvas: true,
+        cursorHidden: true,
+        relativeDeltasOnly: true,
+        continuousSecondsPerDirection: 10,
+        unexpectedExits: 0,
+        result: 'pass',
+      },
+      rosterMvp: {
+        rosterVersion: 'mk006c-roster-v1',
+        fighters: ['aster-rime', 'kestrel-vale', 'orun-coil', 'sena-gale'],
+        palettesPerFighter: 2,
+        selectedPair: ['aster-rime', 'orun-coil'],
+        mirror: {
+          fighterId: 'kestrel-vale',
+          paletteIds: ['primary', 'primary'],
+          distinctMarkerFallback: true,
+          result: 'pass',
+        },
+        storage: {
+          primaryValid: true,
+          backupValid: true,
+          trackedNewHeavyBytes: 0,
+          result: 'pass',
+        },
+        result: 'pass',
+      },
+      windowsRoute: {
+        physicalAttempted: true,
+        physicalResult: 'available',
+        used: 'physical',
+      },
+      combat: { uniqueEvents: 42, eventOrderViolations: 0, result: 'pass' },
+      reconnect: { resumed: true, duplicateEffectObserved: false },
+      result: 'pass',
+    });
+    const mk006cRoster = mk006c.rosterMvp as { externalScreenshots: string[] };
+    expect(mk006cRoster.externalScreenshots).toHaveLength(10);
+    expect(
+      mk006cRoster.externalScreenshots.every((path) =>
+        path.startsWith('external-evidence/mk006c/'),
+      ),
+    ).toBe(true);
+
+    for (const evidence of [mk004, mk005, mk006a, mk006b, mk006c]) {
       expect(evidence.environment).toBeInstanceOf(Array);
       expect(evidence.environment).toHaveLength(2);
       expect(JSON.stringify(evidence)).not.toMatch(

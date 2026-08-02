@@ -2,11 +2,11 @@
 
 **Feature**: `001-product-vision-gdd`
 
-**As of**: 2026-07-31
+**As of**: 2026-08-01
 
 **Status**: Living decision queue. `OQ-001` is resolved. ALE-337 partially resolves `OQ-002` through `OQ-005`; remaining questions are narrower and do not change the recorded Accepted / Frozen baseline until Owner answers in Linear.
 
-The specification and GDD can proceed because every remaining gap is isolated as Proposed or deferred. Questions marked P0 should be resolved or explicitly bounded during Technical Architecture + MVP Plan; P1 before combat/content implementation; P2 before the corresponding team-mode phase.
+The specification and GDD can proceed because every remaining gap is isolated as Proposed or deferred. Questions marked P0 should be resolved or explicitly bounded during Technical Architecture + MVP Plan; P1 before the corresponding combat/content implementation; P2 before the corresponding team-mode phase.
 
 ## Resolved Owner Decisions
 
@@ -117,6 +117,16 @@ The specification and GDD can proceed because every remaining gap is isolated as
 **Recommended**: Accept as a graybox hypothesis, not a final art layout.
 
 **Impact**: Movement pace, attack ranges, camera behavior, performance, and future team-mode capacity.
+
+### OQ-015 — Asset storage after the local roster proof
+
+**MK-006C boundary**: One accepted Kestrel source/runtime pair is checksummed in two distinct environment-selected Mac Mini roots. The four local definitions add no heavy Git binary. Railway Bucket, Git LFS, Cloudflare, remote backup, and deployment are explicitly not selected.
+
+**Question**: Before the next unique heavy roster source is authored, which authorized remote/versioned asset transport should replace the nearly exhausted regular-Git budget while preserving logical keys, checksums, provenance, reproducible builds, review access, backup, and runtime fallback?
+
+**Recommended**: Decide the transport and access/recovery workflow as a dedicated storage phase before another unique fighter binary. Keep the MK-006C local manifest contract stable so migration changes transport rather than fighter IDs or loader semantics.
+
+**Impact**: Source/runtime backup, collaboration, CI/build reproducibility, review evidence, disaster recovery, future CDN/runtime URLs, cost, and secrets management.
 
 ## P2 — Before 2×2 or 3×3 Planning
 

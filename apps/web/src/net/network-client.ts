@@ -3,6 +3,7 @@ import {
   decodeServerMessage,
   encodeMessage,
   type CombatCommandMessage,
+  type FighterSelection,
   type InputMessage,
   type ServerMessage,
 } from '@mk/protocol';
@@ -83,12 +84,12 @@ export class NetworkClient {
     this.send('list_rooms', {});
   }
 
-  public createRoom(): void {
-    this.send('create_room', {});
+  public createRoom(selection: FighterSelection): void {
+    this.send('create_room', selection);
   }
 
-  public joinRoom(roomId: string): void {
-    this.send('join_room', { roomId });
+  public joinRoom(roomId: string, selection: FighterSelection): void {
+    this.send('join_room', { roomId, ...selection });
   }
 
   public leaveRoom(): void {

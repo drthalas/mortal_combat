@@ -21,7 +21,7 @@ function testConfig(overrides: Partial<GameConfig['round']> = {}): GameConfig {
 }
 
 function fightingRoom(config = testConfig()) {
-  const rooms = new RoomRegistry();
+  const rooms = new RoomRegistry(config);
   const first = rooms.create({ sessionId: crypto.randomUUID(), displayName: 'A' }, 1_000);
   const second = rooms.join(
     first.room.roomId,
@@ -58,6 +58,14 @@ describe('server-authoritative combat commands', () => {
         ...defaultGameConfig.combat,
         light: { ...defaultGameConfig.combat.light, cooldownMs: 1_000 },
       },
+      roster: {
+        ...defaultGameConfig.roster,
+        profiles: defaultGameConfig.roster.profiles.map((profile) =>
+          profile.fighterId === 'kestrel-vale'
+            ? { ...profile, light: { ...profile.light, cooldownMs: 1_000 } }
+            : profile,
+        ),
+      },
     };
     const scheduler = new MatchScheduler(rooms, config, vi.fn());
     const attacker = second.room.participants[0]!;
@@ -66,6 +74,7 @@ describe('server-authoritative combat commands', () => {
         sequence: 1,
         clientTime: 1,
         action: 'light',
+        facing: { x: 1, z: 0 },
       }),
     ).toThrow(/not active/i);
 
@@ -75,12 +84,14 @@ describe('server-authoritative combat commands', () => {
       sequence: 1,
       clientTime: 1,
       action: 'light',
+      facing: { x: 1, z: 0 },
     });
     expect(() =>
       scheduler.enqueueCombat(attacker.participantId, {
         sequence: 2,
         clientTime: 2,
         action: 'heavy',
+        facing: { x: 1, z: 0 },
       }),
     ).toThrow(/already pending/i);
     expect(() =>
@@ -88,6 +99,7 @@ describe('server-authoritative combat commands', () => {
         sequence: 1,
         clientTime: 2,
         action: 'light',
+        facing: { x: 1, z: 0 },
       }),
     ).toThrow(/stale/i);
     scheduler.step(2);
@@ -96,6 +108,7 @@ describe('server-authoritative combat commands', () => {
         sequence: 2,
         clientTime: 3,
         action: 'heavy',
+        facing: { x: 1, z: 0 },
       }),
     ).toThrow(/action/i);
 
@@ -106,6 +119,7 @@ describe('server-authoritative combat commands', () => {
         sequence: 2,
         clientTime: 30,
         action: 'light',
+        facing: { x: 1, z: 0 },
       }),
     ).toThrow(/cooldown/i);
 
@@ -130,6 +144,72 @@ describe('server-authoritative combat commands', () => {
 });
 
 describe('server-authoritative hit resolution', () => {
+  it('uses selected profile timing and reach without client-owned geometry', () => {
+    const config = testConfig();
+    const rooms = new RoomRegistry(config);
+    const aster = rooms.create(
+      { sessionId: crypto.randomUUID(), displayName: 'Aster' },
+      { fighterId: 'aster-rime', paletteId: 'primary' },
+    );
+    const joined = rooms.join(
+      aster.room.roomId,
+      { sessionId: crypto.randomUUID(), displayName: 'Orun' },
+      { fighterId: 'orun-coil', paletteId: 'alternate' },
+    );
+    const scheduler = new MatchScheduler(rooms, config, vi.fn());
+    scheduler.activate(joined.room.roomId);
+    scheduler.step(1);
+    const [control, range] = joined.room.participants;
+    control!.position = { x: 0, z: 0 };
+    control!.facing = { x: 1, z: 0 };
+    range!.position = { x: 2.62, z: 0 };
+    range!.facing = { x: -1, z: 0 };
+    scheduler.enqueueCombat(control!.participantId, {
+      sequence: 1,
+      clientTime: 1,
+      action: 'heavy',
+      facing: { x: 1, z: 0 },
+    });
+    scheduler.enqueueCombat(range!.participantId, {
+      sequence: 1,
+      clientTime: 1,
+      action: 'heavy',
+      facing: { x: -1, z: 0 },
+    });
+    advance(scheduler, 22);
+    expect(control!.health).toBe(84);
+    expect(range!.health).toBe(100);
+    expect(joined.room.match.recentEvents.filter((event) => event.type === 'hit')).toHaveLength(1);
+  });
+
+  it('turns toward camera attack intent only through the authoritative startup cap', () => {
+    const { room, scheduler, config } = fightingRoom();
+    const [attacker, target] = room.participants as [
+      (typeof room.participants)[number],
+      (typeof room.participants)[number],
+    ];
+    attacker.position = { x: 0, z: 0 };
+    attacker.facing = { x: 0, z: 1 };
+    attacker.movementIntent = { move: { x: 0, z: 0 }, facing: { x: 0, z: 1 } };
+    const targetAngle = (60 * Math.PI) / 180;
+    target.position = { x: Math.sin(targetAngle) * 1.5, z: Math.cos(targetAngle) * 1.5 };
+
+    scheduler.enqueueCombat(attacker.participantId, {
+      sequence: 1,
+      clientTime: 1,
+      action: 'light',
+      facing: { x: 1, z: 0 },
+    });
+    advance(scheduler, 8);
+
+    const authoritativeTurn = Math.atan2(attacker.facing.x, attacker.facing.z);
+    expect(authoritativeTurn).toBeGreaterThan(0);
+    expect(authoritativeTurn).toBeLessThanOrEqual(
+      (config.combat.attackStartupTurnDegrees * Math.PI) / 180 + 1e-8,
+    );
+    expect(target.health).toBe(100);
+  });
+
   it('applies an in-arc light hit once and misses outside range', () => {
     const { room, scheduler } = fightingRoom();
     const [attacker, target] = room.participants as [
@@ -140,6 +220,7 @@ describe('server-authoritative hit resolution', () => {
       sequence: 1,
       clientTime: 1,
       action: 'light',
+      facing: { x: 1, z: 0 },
     });
     advance(scheduler, 8);
     expect(target.health).toBe(92);
@@ -153,6 +234,7 @@ describe('server-authoritative hit resolution', () => {
       sequence: 2,
       clientTime: 40,
       action: 'light',
+      facing: { x: 1, z: 0 },
     });
     advance(scheduler, 8);
     expect(target.health).toBe(92);
@@ -175,6 +257,7 @@ describe('server-authoritative hit resolution', () => {
       sequence: 1,
       clientTime: 1,
       action: 'heavy',
+      facing: { x: 1, z: 0 },
     });
     advance(scheduler, 20);
 
@@ -197,13 +280,15 @@ describe('server-authoritative hit resolution', () => {
       sequence: 1,
       clientTime: 1,
       action: 'heavy',
+      facing: { x: 1, z: 0 },
     });
     scheduler.enqueueCombat(second.participantId, {
       sequence: 1,
       clientTime: 1,
       action: 'heavy',
+      facing: { x: -1, z: 0 },
     });
-    advance(scheduler, 19);
+    advance(scheduler, 17);
 
     expect(first.health).toBe(0);
     expect(second.health).toBe(0);
@@ -237,6 +322,7 @@ describe('round and match lifecycle', () => {
         sequence: round + 1,
         clientTime: round + 1,
         action: 'light',
+        facing: { x: 1, z: 0 },
       });
       advance(scheduler, 7);
       expect(room.match.phase).toBe('round_result');

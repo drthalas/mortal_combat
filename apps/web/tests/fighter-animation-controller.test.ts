@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   FighterAnimationController,
+  locomotionPlaybackRate,
   selectFighterCue,
   type FighterAnimationInput,
 } from '../src/game/fighter-animation-controller.js';
@@ -131,6 +132,28 @@ describe('fighter animation cue selection', () => {
     expect(selectFighterCue(input())).toBe('idle');
   });
 
+  it('prioritizes translation over turn and keeps a stable semantic near diagonal boundaries', () => {
+    expect(selectFighterCue(input({ velocity: { x: 0, z: 2 }, angularVelocity: 4 }))).toBe(
+      'forward',
+    );
+    expect(
+      selectFighterCue(input({ velocity: { x: 0.92, z: 1 }, angularVelocity: 2 }), 'forward'),
+    ).toBe('forward');
+    expect(
+      selectFighterCue(input({ velocity: { x: 1, z: 0.92 }, angularVelocity: 2 }), 'strafeRight'),
+    ).toBe('strafeRight');
+    expect(selectFighterCue(input({ angularVelocity: 0.8 }))).toBe('turn');
+  });
+
+  it('derives a bounded playback rate from authoritative velocity without root motion', () => {
+    expect(locomotionPlaybackRate('forward', { x: 0, z: 0 }, 6)).toBe(0.72);
+    expect(locomotionPlaybackRate('forward', { x: 0, z: 3 }, 6)).toBeCloseTo(0.985);
+    expect(locomotionPlaybackRate('forward', { x: 0, z: 6 }, 6)).toBe(1.25);
+    expect(locomotionPlaybackRate('forward', { x: 0, z: 60 }, 6)).toBe(1.25);
+    expect(locomotionPlaybackRate('idle', { x: 0, z: 6 }, 6)).toBe(1);
+    expect(Object.values(fakeClips()).every((clip) => clip.rootMotion === 'none')).toBe(true);
+  });
+
   it('cross-fades interruptions, restarts a newer same-semantic cue, and bounds visual hold', () => {
     const clips = fakeClips();
     const weights = new Map<string, number>();
@@ -173,5 +196,42 @@ describe('fighter animation cue selection', () => {
     controller.update(0.05, 1_071);
     expect(groups.every((group) => group.speedRatio === 1)).toBe(true);
     expect(controller.visualHoldRemainingMs(1_071)).toBe(0);
+  });
+
+  it('does not restart stable locomotion, smooths speed, and keys attacks by authoritative start tick', () => {
+    const clips = fakeClips();
+    const starts = new Map<string, number>();
+    const groups = fighterSemantics.map((semantic) => {
+      const name = `KV_${semantic}`;
+      return {
+        name,
+        enableBlending: false,
+        blendingSpeed: 0,
+        speedRatio: 1,
+        start: () => starts.set(name, (starts.get(name) ?? 0) + 1),
+        stop: () => undefined,
+        setWeightForAllAnimatables: () => undefined,
+      } as unknown as AnimationGroup;
+    });
+    const controller = new FighterAnimationController(groups, clips);
+
+    controller.apply(input({ velocity: { x: 0, z: 2 }, moveSpeed: 6 }));
+    controller.apply(input({ velocity: { x: 0, z: 5 }, moveSpeed: 6 }));
+    controller.update(0.1, 1_000);
+    expect(starts.get('KV_forward')).toBe(1);
+    expect(controller.playbackRate).toBeGreaterThan(0.8);
+    expect(controller.playbackRate).toBeLessThanOrEqual(1.25);
+
+    const attack = {
+      type: 'attacking' as const,
+      attack: 'light' as const,
+      phase: 'windup' as const,
+      startedAtTick: 200,
+      resolved: false,
+    };
+    controller.apply(input({ action: attack }));
+    controller.apply(input({ action: { ...attack, phase: 'active' } }));
+    controller.apply(input({ action: { ...attack, startedAtTick: 240 } }));
+    expect(starts.get('KV_light')).toBe(2);
   });
 });

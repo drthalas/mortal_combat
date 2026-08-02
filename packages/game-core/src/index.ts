@@ -56,6 +56,23 @@ export function shortestAngleDelta(from: number, to: number): number {
   return Math.atan2(Math.sin(to - from), Math.cos(to - from));
 }
 
+export function boundedFacingTarget(current: Vec2, requested: Vec2, maximumTurn: number): Vec2 {
+  const currentFacing = normalizeFacing(current);
+  const requestedFacing = normalizeVector(requested);
+  if (
+    (requestedFacing.x === 0 && requestedFacing.z === 0) ||
+    !Number.isFinite(maximumTurn) ||
+    maximumTurn <= 0
+  ) {
+    return currentFacing;
+  }
+  const currentAngle = Math.atan2(currentFacing.x, currentFacing.z);
+  const requestedAngle = Math.atan2(requestedFacing.x, requestedFacing.z);
+  const turn = clamp(shortestAngleDelta(currentAngle, requestedAngle), -maximumTurn, maximumTurn);
+  const targetAngle = currentAngle + turn;
+  return { x: Math.sin(targetAngle), z: Math.cos(targetAngle) };
+}
+
 export function stepParticipant(
   current: ParticipantMotionState,
   intent: MovementIntent,
