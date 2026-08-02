@@ -1,6 +1,6 @@
 # Technical Architecture
 
-**Status**: Accepted / Frozen under ALE-337; implementation extensions through the local four-fighter MK-006C slice under ALE-338/ALE-339/ALE-340/ALE-342/ALE-344
+**Status**: Accepted / Frozen under ALE-337; implementation extensions through the local MVP MK-006D slice under ALE-338/ALE-339/ALE-340/ALE-342/ALE-344/ALE-347
 **Date**: 2026-07-31
 **Detailed package**: [`specs/002-technical-architecture`](../specs/002-technical-architecture/)
 
@@ -13,7 +13,7 @@
 - Persistence: none for technical MVP; Redis/PostgreSQL deferred.
 - Repository: implemented `pnpm` workspace with `apps/web`, `apps/game-server`, `packages/game-core`, `packages/protocol`, `packages/game-config` and test zones.
 
-MK-004 implements the primitive guest/room/movement/reconnect subset. MK-005 adds the first server-authoritative light/heavy/block combat loop, waiting-arena flow, best-of-three lifecycle, fighting UI shell and reconnect-safe combat events. MK-006A proves the technical asset pipeline; MK-006B replaces its runtime mannequin with one original roster-quality fighter and presentation-only feedback. MK-006C adds exact-canvas Pointer Lock, camera-relative controls, four original local-MVP definitions, pre-room character selection, bounded per-fighter basic profiles, and a local primary/backup asset policy while reusing the one accepted heavy source. Production arena, Energy/special systems, unique heavy sources for the other identities, persistence, load targets, and Railway topology remain unimplemented.
+MK-004 implements the primitive guest/room/movement/reconnect subset. MK-005 adds the first server-authoritative light/heavy/block combat loop, waiting-arena flow, best-of-three lifecycle, fighting UI shell and reconnect-safe combat events. MK-006A proves the technical asset pipeline; MK-006B replaces its runtime mannequin with one original roster-quality fighter and presentation-only feedback. MK-006C adds exact-canvas Pointer Lock, camera-relative controls, four original local-MVP definitions, pre-room character selection, bounded per-fighter basic profiles, and a local primary/backup asset policy while reusing the one accepted heavy source. MK-006D adds the procedural Broken Meridian local-MVP arena, environment, authoritative presentation mapping, deterministic original Web Audio package, UI/settings polish, transition remediation, and expanded evidence telemetry without changing protocol v3, config `mk006c-v2`, server combat, or dependencies. Energy/special systems, unique heavy sources for the other identities, persistence, public load targets, and Railway topology remain unimplemented.
 
 ## Runtime Boundaries
 
@@ -59,6 +59,7 @@ No deployment is performed in MK-003. A later authorized phase connects both Rai
 - [ADR-0006 — Versioned Blender fighter pipeline](./decisions/ADR-0006-versioned-blender-fighter-pipeline.md)
 - [ADR-0007 — First roster-fighter presentation pipeline](./decisions/ADR-0007-first-roster-fighter-presentation-pipeline.md)
 - [ADR-0008 — Camera intent, local roster, and local asset workspace](./decisions/ADR-0008-camera-roster-local-assets.md)
+- [ADR-0009 — Local MVP arena, authoritative presentation, and original audio](./decisions/ADR-0009-local-mvp-presentation-pipeline.md)
 
 ## MVP Sequence
 
@@ -133,3 +134,13 @@ dependency/lockfile, other fighter, production arena, Railway, or deployment cha
 - Mac Chrome/WebGPU plus the physical Windows laptop Edge/WebGL2 covered every identity/palette, distinct and identical-palette mirrors, full Aster/Orun match, rematch, reconnect, return and fallback. Both ended at 60 FPS, correction p95 was `0 m`, all 42 authoritative combat events matched, and the longest sub-30 interval was 478.3 ms on Windows warm-up.
 
 See [MK-006C test report](../specs/007-camera-roster-mvp/test-report.md), [protocol contract](../specs/007-camera-roster-mvp/contracts/camera-roster-protocol.md), [local asset policy](../specs/007-camera-roster-mvp/local-asset-storage.md), and [traceability](../specs/007-camera-roster-mvp/traceability.md). No dependency/lockfile, new heavy binary, protected content, production arena, special/Energy system, Railway/Cloudflare configuration, deployment, or publication is added.
+
+## MK-006D implementation evidence
+
+- A strict arena manifest binds Broken Meridian to the existing authoritative `8 m × 5 m` half-bounds. The browser constructs an original procedural floor, exact visible boundary, calibration landmarks, distant non-colliding ruins, storm horizon, hemispheric/directional lighting, fog, and a coherent minimal fallback. No decoration changes collision, movement, spawn, attack geometry, or camera authority.
+- A strict presentation manifest maps existing authoritative combat event sequences and phase/tick identities to bounded light/heavy/block/Guard-break/countdown/FIGHT/KO/result/victory/defeat/reset effects. One ledger suppresses repeated snapshots and reconnect replay; active effects, hit hold, and camera shake remain capped and observable.
+- A strict original-audio manifest contains fifteen numeric synthesis recipes. Canonical Int16 PCM checksums validate `343,540 B` of decoded mono audio while committing `0 B` of encoded audio. One gesture-unlocked engine owns UI and match playback, master/music/SFX buses, mute, voice caps, persistence, lifecycle telemetry, and silence fallback. After Owner rejected the noise bed, audio `1.1.0` makes arena ambience explicit zero-gain/non-looping silence. Match/lobby/disconnect paths stop and disconnect every source; visibility pauses; App unmount, `pagehide`, and `beforeunload` also close the AudioContext. No oscillator, media element, audio interval, or hidden scheduled loop exists.
+- The scene reports arena inventory, audio state, presentation identities, and bounded frame-time samples. Animation crossfades use eased transitions, and KO remains readable before terminal victory/defeat selection; runtime root motion and server timing are unchanged.
+- MK-006D adds no dependency/lockfile, protocol/config/server-authority change, heavy binary, Railway/Cloudflare configuration, or deployment. Mac Mini automation is not final physical evidence; direct MacBook Chrome, physical Windows Edge/Chrome, and Owner verdict remain the review gate.
+
+See [MK-006D plan](../specs/008-local-mvp-polish/plan.md), [presentation contract](../specs/008-local-mvp-polish/contracts/local-mvp-presentation.md), [test report](../specs/008-local-mvp-polish/test-report.md), and [traceability](../specs/008-local-mvp-polish/traceability.md).

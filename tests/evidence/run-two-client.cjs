@@ -4,6 +4,7 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 
 const remoteCdp =
+  process.env.MK006D_WINDOWS_CDP ??
   process.env.MK006C_WINDOWS_CDP ??
   process.env.MK006B_WINDOWS_CDP ??
   process.env.MK006A_WINDOWS_CDP ??
@@ -11,6 +12,7 @@ const remoteCdp =
   process.env.MK004_WINDOWS_CDP ??
   'http://127.0.0.1:9223';
 const localUrl =
+  process.env.MK006D_LOCAL_URL ??
   process.env.MK006C_LOCAL_URL ??
   process.env.MK006B_LOCAL_URL ??
   process.env.MK006A_LOCAL_URL ??
@@ -18,6 +20,7 @@ const localUrl =
   process.env.MK004_LOCAL_URL ??
   'http://127.0.0.1:5173';
 const lanUrl =
+  process.env.MK006D_LAN_URL ??
   process.env.MK006C_LAN_URL ??
   process.env.MK006B_LAN_URL ??
   process.env.MK006A_LAN_URL ??
@@ -25,7 +28,8 @@ const lanUrl =
   process.env.MK004_LAN_URL ??
   'http://192.168.1.72:5173';
 const evidenceFeature = process.env.MK_EVIDENCE_FEATURE ?? 'MK-005';
-const collectRosterMvp = evidenceFeature === 'MK-006C';
+const collectLocalMvp = evidenceFeature === 'MK-006D';
+const collectRosterMvp = evidenceFeature === 'MK-006C' || collectLocalMvp;
 const collectFighterAsset =
   evidenceFeature === 'MK-006A' || evidenceFeature === 'MK-006B' || collectRosterMvp;
 const collectRosterFighter = evidenceFeature === 'MK-006B';
@@ -33,7 +37,13 @@ const fighterAssetId =
   collectRosterFighter || collectRosterMvp ? 'kestrel-vale' : 'prototype-vanguard';
 const fighterGlbFilename = `${fighterAssetId}.glb`;
 const fighterGlbResourceSuffix = `/assets/fighters/${fighterAssetId}/${fighterGlbFilename}`;
-const screenshotPrefix = collectRosterMvp ? 'mk006c' : collectRosterFighter ? 'mk006b' : 'mk006a';
+const screenshotPrefix = collectLocalMvp
+  ? 'mk006d'
+  : collectRosterMvp
+    ? 'mk006c'
+    : collectRosterFighter
+      ? 'mk006b'
+      : 'mk006a';
 const fighterSemantics =
   collectRosterFighter || collectRosterMvp
     ? [
@@ -71,7 +81,8 @@ const fighterSemantics =
         'reset',
       ];
 const backwardHoldMs = Number(
-  process.env.MK006C_BACKWARD_HOLD_MS ??
+  process.env.MK006D_BACKWARD_HOLD_MS ??
+    process.env.MK006C_BACKWARD_HOLD_MS ??
     process.env.MK006B_BACKWARD_HOLD_MS ??
     process.env.MK006A_BACKWARD_HOLD_MS ??
     process.env.MK005_BACKWARD_HOLD_MS ??
@@ -82,8 +93,11 @@ const artifactDirectory = path.resolve('output/playwright');
 const fighterEvidenceDirectory = path.resolve(`assets/fighters/${fighterAssetId}/evidence`);
 let remoteBrowser;
 let localBrowser;
+const macbookCdp = process.env.MK006D_MACBOOK_CDP;
+const macClientName = collectLocalMvp && macbookCdp ? 'MacBook-Owner' : 'Mac-Mini';
 let automationEscapeFallbacks = 0;
 const serverHttpUrl =
+  process.env.MK006D_SERVER_HTTP_URL ??
   process.env.MK006C_SERVER_HTTP_URL ??
   process.env.MK006B_SERVER_HTTP_URL ??
   process.env.MK006A_SERVER_HTTP_URL ??
@@ -138,6 +152,15 @@ async function installSafeCollector(page) {
         const hooksText = document.querySelector(
           '[data-testid="fighter-presentation-hooks"]',
         )?.textContent;
+        const arenaText = document.querySelector(
+          '[data-testid="arena-runtime-metrics"]',
+        )?.textContent;
+        const audioText = document.querySelector(
+          '[data-testid="audio-runtime-metrics"]',
+        )?.textContent;
+        const frameText = document.querySelector(
+          '[data-testid="frame-performance-metrics"]',
+        )?.textContent;
         if (statusText === undefined || loadsText === undefined || clipsText === undefined) return;
         const status = /ASSET\s+(READY|FALLBACK)/u.exec(statusText)?.[1]?.toLowerCase();
         const loads = /LOAD\s+(\d+)\s+·\s+FETCH\s+(\d+)\s+·\s+INST\s+(\d+)/u.exec(loadsText);
@@ -151,7 +174,22 @@ async function installSafeCollector(page) {
           /CUE\s+(\d+)\s+·\s+DUP\s+(\d+)\s+·\s+SUP\s+(\d+)\s+·\s+HOLD\s+(\d+(?:\.\d+)?)\s+MS\s+·\s+SHAKE\s+(\d+(?:\.\d+)?)\s+M\s+·\s+OFF\s+(\d+(?:\.\d+)?)\s+M/u.exec(
             presentationText ?? '',
           );
-        const hooks = /AUDIO\s+(.+?)\s+·\s+MARKERS\s+(\d+)/u.exec(hooksText ?? '');
+        const hooks =
+          /AUDIO\s+(.+?)\s+·\s+MARKERS\s+(\d+)\s+·\s+IDS\s+(.+?)\s+·\s+FX\s+(\d+)/u.exec(
+            hooksText ?? '',
+          );
+        const arena =
+          /ARENA\s+(READY|FALLBACK)\s+·\s+([^@\s]+)@([^\s]+)\s+·\s+MESH\s+(\d+)\s+·\s+MAT\s+(\d+)\s+·\s+TRI\s+(\d+)/u.exec(
+            arenaText ?? '',
+          );
+        const audio =
+          /AUDIO\s+(LOCKED|READY|SUSPENDED|FAILED|DISPOSED)\s+·\s+PLAY\s+(\d+)\s+·\s+SUP\s+(\d+)\s+·\s+FAIL\s+(\d+)/u.exec(
+            audioText ?? '',
+          );
+        const frame =
+          /FRAME\s+MED\s+(\d+(?:\.\d+)?)\s+FPS\s+·\s+MIN\s+(\d+(?:\.\d+)?)\s+FPS\s+·\s+P95\s+(\d+(?:\.\d+)?)\s+MS\s+·\s+P99\s+(\d+(?:\.\d+)?)\s+MS\s+·\s+SUB30\s+(\d+(?:\.\d+)?)\s+MS/u.exec(
+            frameText ?? '',
+          );
         window.__mk006aEvidence.assetObservations.push({
           observedAt: performance.now(),
           status,
@@ -177,10 +215,43 @@ async function installSafeCollector(page) {
                   audioHooksSeen:
                     hooks === null || hooks[1] === 'none' ? [] : hooks[1].split(',').sort(),
                   markerCount: Number(hooks?.[2] ?? 0),
+                  authoritativeCueIds:
+                    hooks === null || hooks[3] === 'none' ? [] : hooks[3].split(',').sort(),
+                  maxConcurrentEffects: Number(hooks?.[4] ?? 0),
                   cameraShakeEnabled:
                     document
                       .querySelector('[data-testid="camera-shake-toggle"]')
                       ?.getAttribute('aria-pressed') === 'true',
+                },
+          arena:
+            arena === null
+              ? undefined
+              : {
+                  status: arena[1].toLowerCase(),
+                  arenaId: arena[2],
+                  version: arena[3],
+                  meshCount: Number(arena[4]),
+                  materialCount: Number(arena[5]),
+                  triangles: Number(arena[6]),
+                },
+          audio:
+            audio === null
+              ? undefined
+              : {
+                  state: audio[1].toLowerCase(),
+                  played: Number(audio[2]),
+                  suppressedDuplicates: Number(audio[3]),
+                  failedCues: Number(audio[4]),
+                },
+          frame:
+            frame === null
+              ? undefined
+              : {
+                  medianFps: Number(frame[1]),
+                  minimumFps: Number(frame[2]),
+                  frameTimeP95Ms: Number(frame[3]),
+                  frameTimeP99Ms: Number(frame[4]),
+                  longestBelow30Ms: Number(frame[5]),
                 },
         });
         if (window.__mk006aEvidence.assetObservations.length > 8_000) {
@@ -355,8 +426,10 @@ async function runRosterCoveragePair(macPage, windowsPage, macSelection, windows
   const snapshot = await latestSnapshot(macPage);
   const hooks = await macPage.getByTestId('fighter-presentation-hooks').textContent();
   await Promise.all([
-    macPage.screenshot({ path: evidenceScreenshot(`mk006c-mac-${label}.png`) }),
-    windowsPage.screenshot({ path: evidenceScreenshot(`mk006c-windows-${label}.png`) }),
+    macPage.screenshot({ path: evidenceScreenshot(`${screenshotPrefix}-mac-${label}.png`) }),
+    windowsPage.screenshot({
+      path: evidenceScreenshot(`${screenshotPrefix}-windows-${label}.png`),
+    }),
   ]);
   await Promise.all([releaseArena(macPage), releaseArena(windowsPage)]);
   await macPage.getByRole('button', { name: 'Вернуться в lobby' }).click();
@@ -495,6 +568,13 @@ async function fighterAssetSummary(page) {
               ...new Set([...summary.audioHooksSeen, ...current.audioHooksSeen]),
             ].sort(),
             markerCount: Math.max(summary.markerCount, current.markerCount),
+            authoritativeCueIds: [
+              ...new Set([...summary.authoritativeCueIds, ...current.authoritativeCueIds]),
+            ].sort(),
+            maxConcurrentEffects: Math.max(
+              summary.maxConcurrentEffects,
+              current.maxConcurrentEffects,
+            ),
             cameraShakeOffObserved:
               summary.cameraShakeOffObserved || current.cameraShakeEnabled === false,
           };
@@ -508,7 +588,70 @@ async function fighterAssetSummary(page) {
           cameraShakeOffMaxMeters: 0,
           audioHooksSeen: [],
           markerCount: 0,
+          authoritativeCueIds: [],
+          maxConcurrentEffects: 0,
           cameraShakeOffObserved: false,
+        },
+      ),
+      arena: observations.reduce(
+        (summary, observation) => {
+          const current = observation.arena;
+          if (current === undefined) return summary;
+          return {
+            status: current.status,
+            arenaId: current.arenaId,
+            version: current.version,
+            meshCount: Math.max(summary.meshCount, current.meshCount),
+            materialCount: Math.max(summary.materialCount, current.materialCount),
+            triangles: Math.max(summary.triangles, current.triangles),
+          };
+        },
+        {
+          status: 'loading',
+          arenaId: 'broken-meridian',
+          version: 'pending',
+          meshCount: 0,
+          materialCount: 0,
+          triangles: 0,
+        },
+      ),
+      audio: observations.reduce(
+        (summary, observation) => {
+          const current = observation.audio;
+          if (current === undefined) return summary;
+          return {
+            state: current.state,
+            played: Math.max(summary.played, current.played),
+            suppressedDuplicates: Math.max(
+              summary.suppressedDuplicates,
+              current.suppressedDuplicates,
+            ),
+            failedCues: Math.max(summary.failedCues, current.failedCues),
+          };
+        },
+        { state: 'loading', played: 0, suppressedDuplicates: 0, failedCues: 0 },
+      ),
+      frame: observations.reduce(
+        (summary, observation) => {
+          const current = observation.frame;
+          if (current === undefined) return summary;
+          return {
+            medianFps: current.medianFps,
+            minimumFps:
+              summary.minimumFps === 0
+                ? current.minimumFps
+                : Math.min(summary.minimumFps, current.minimumFps),
+            frameTimeP95Ms: Math.max(summary.frameTimeP95Ms, current.frameTimeP95Ms),
+            frameTimeP99Ms: Math.max(summary.frameTimeP99Ms, current.frameTimeP99Ms),
+            longestBelow30Ms: Math.max(summary.longestBelow30Ms, current.longestBelow30Ms),
+          };
+        },
+        {
+          medianFps: 0,
+          minimumFps: 0,
+          frameTimeP95Ms: 0,
+          frameTimeP99Ms: 0,
+          longestBelow30Ms: 0,
         },
       ),
     };
@@ -770,7 +913,7 @@ function crossClientEventMismatches(first, second) {
 
 async function positionForCombat(observerPage, moverPage) {
   for (let attempt = 0; attempt < 40; attempt += 1) {
-    const attacker = await fighterState(observerPage, 'Mac-Mini');
+    const attacker = await fighterState(observerPage, macClientName);
     const target = await fighterState(observerPage, 'Windows-Laptop');
     const forwardSeparation = target.x - attacker.x;
     const lateralDelta = target.z - attacker.z;
@@ -786,7 +929,7 @@ async function positionForCombat(observerPage, moverPage) {
     await holdKeys(moverPage, [forwardSeparation > 1.45 ? 'w' : 's'], 80);
     await moverPage.waitForTimeout(150);
   }
-  const attacker = await fighterState(observerPage, 'Mac-Mini');
+  const attacker = await fighterState(observerPage, macClientName);
   const target = await fighterState(observerPage, 'Windows-Laptop');
   throw new Error(
     `Cannot position combatants in range: attacker ${attacker.x}/${attacker.z}, target ${target.x}/${target.z}`,
@@ -796,7 +939,7 @@ async function positionForCombat(observerPage, moverPage) {
 async function heavyUntilRoundEnds(attackerPage, maxAttacks = 8) {
   let attacks = 0;
   while ((await latestSnapshot(attackerPage))?.phase === 'fighting' && attacks < maxAttacks) {
-    if (!(await waitForIdleWhileFighting(attackerPage, 'Mac-Mini'))) break;
+    if (!(await waitForIdleWhileFighting(attackerPage, macClientName))) break;
     await attackerPage.waitForTimeout(50);
     await attackerPage.keyboard.press('e');
     attacks += 1;
@@ -826,7 +969,11 @@ async function runFallbackSmoke(browser) {
   await page.getByRole('button', { name: 'Создать игру' }).click();
   await page.locator('canvas.game-canvas').waitFor();
   if (collectRosterMvp) await captureArena(page);
-  await page.getByTestId('fighter-asset-error').waitFor();
+  await page.waitForFunction(
+    () => document.querySelector('[data-testid="fighter-asset-error"]')?.textContent?.length,
+    undefined,
+    { timeout: 30_000 },
+  );
   const errorText = await page.getByTestId('fighter-asset-error').textContent();
   const before = await fighterState(page, 'Fallback-Smoke');
   await holdKeys(page, ['w'], 450);
@@ -872,11 +1019,15 @@ async function runFallbackSmoke(browser) {
   await installSafeCollector(windowsPage);
   await windowsPage.goto(lanUrl, { waitUntil: 'networkidle' });
 
-  localBrowser = await chromium.launch({ headless: false, executablePath: chromePath });
-  const localContext = await localBrowser.newContext({ viewport: { width: 1440, height: 900 } });
-  const macPage = await localContext.newPage();
+  localBrowser = macbookCdp
+    ? await chromium.connectOverCDP(macbookCdp)
+    : await chromium.launch({ headless: false, executablePath: chromePath });
+  const localContext = macbookCdp
+    ? localBrowser.contexts()[0]
+    : await localBrowser.newContext({ viewport: { width: 1440, height: 900 } });
+  const macPage = localContext.pages()[0] ?? (await localContext.newPage());
   await installSafeCollector(macPage);
-  await macPage.goto(localUrl, { waitUntil: 'networkidle' });
+  await macPage.goto(macbookCdp ? lanUrl : localUrl, { waitUntil: 'networkidle' });
 
   const consoleErrors = [];
   let pointerLookEvidence;
@@ -893,7 +1044,7 @@ async function runFallbackSmoke(browser) {
 
   const previewedFighters = await enterLobby(
     macPage,
-    'Mac-Mini',
+    macClientName,
     collectRosterMvp
       ? { fighterId: 'aster-rime', paletteId: 'primary' }
       : { fighterId: 'kestrel-vale', paletteId: 'primary' },
@@ -924,7 +1075,7 @@ async function runFallbackSmoke(browser) {
     ['diagonal', ['w', 'd']],
     ['reversal', ['s', 'w']],
   ]) {
-    const before = await fighterState(macPage, 'Mac-Mini');
+    const before = await fighterState(macPage, macClientName);
     if (label === 'reversal') {
       await holdKeys(macPage, ['s'], 350);
       await holdKeys(macPage, ['w'], 350);
@@ -932,10 +1083,16 @@ async function runFallbackSmoke(browser) {
       await holdKeys(macPage, keys, 450);
     }
     await macPage.waitForTimeout(250);
-    const after = await fighterState(macPage, 'Mac-Mini');
+    const after = await fighterState(macPage, macClientName);
     controlVariants[label] = Math.hypot(after.x - before.x, after.z - before.z);
   }
-  const macBackwardSamples = await sampledHold(macPage, undefined, 'Mac-Mini', 's', backwardHoldMs);
+  const macBackwardSamples = await sampledHold(
+    macPage,
+    undefined,
+    macClientName,
+    's',
+    backwardHoldMs,
+  );
   const macBackward = analyzeBackward(macBackwardSamples);
   if (collectRosterMvp) {
     pointerLookEvidence = { mac: await exerciseRelativeLook(macPage) };
@@ -1027,7 +1184,7 @@ async function runFallbackSmoke(browser) {
   if (collectRosterFighter || collectRosterMvp) {
     let guardBreakObserved = false;
     for (let attack = 0; attack < 4; attack += 1) {
-      await waitForFighter(macPage, 'Mac-Mini', (state) => state.action === 'idle');
+      await waitForFighter(macPage, macClientName, (state) => state.action === 'idle');
       await macPage.waitForTimeout(50);
       const beforeHeavy = await fighterState(windowsPage, 'Windows-Laptop');
       if (collectRosterMvp) {
@@ -1078,10 +1235,10 @@ async function runFallbackSmoke(browser) {
     waitForPhase(windowsPage, 'match_result'),
   ]);
   await Promise.all([
-    macPage.getByRole('heading', { name: 'Mac-Mini WINS' }).waitFor(),
-    windowsPage.getByRole('heading', { name: 'Mac-Mini WINS' }).waitFor(),
+    macPage.getByRole('heading', { name: `${macClientName} WINS` }).waitFor(),
+    windowsPage.getByRole('heading', { name: `${macClientName} WINS` }).waitFor(),
   ]);
-  const winnerState = await fighterState(macPage, 'Mac-Mini');
+  const winnerState = await fighterState(macPage, macClientName);
   await Promise.all([
     macPage.screenshot({
       path: evidenceScreenshot(
@@ -1118,8 +1275,16 @@ async function runFallbackSmoke(browser) {
   await Promise.all([waitForPhase(macPage, 'fighting'), waitForPhase(windowsPage, 'fighting')]);
   const reconnectBefore = await latestSnapshot(windowsPage);
   await windowsPage.getByRole('button', { name: 'Проверить переподключение' }).click();
-  await windowsPage.getByText('RECONNECTING', { exact: true }).waitFor({ timeout: 5_000 });
-  await windowsPage.getByText('ONLINE', { exact: true }).waitFor({ timeout: 10_000 });
+  await windowsPage.waitForFunction(
+    (label) => document.querySelector('.match-telemetry')?.textContent?.includes(label),
+    'RECONNECTING',
+    { timeout: 5_000 },
+  );
+  await windowsPage.waitForFunction(
+    (label) => document.querySelector('.match-telemetry')?.textContent?.includes(label),
+    'ONLINE',
+    { timeout: 10_000 },
+  );
   await windowsPage.locator('canvas.game-canvas').waitFor();
   const reconnectAfter = await latestSnapshot(windowsPage);
 
@@ -1268,6 +1433,18 @@ async function runFallbackSmoke(browser) {
             finalPointerLockEvidence,
             automationEscapeFallbacks,
             rosterCoverage,
+          },
+        }
+      : {}),
+    ...(collectLocalMvp
+      ? {
+          physicalRoutes: {
+            macBook: {
+              directPhysical: macbookCdp !== undefined,
+              remoteDesktop: false,
+              result: macbookCdp === undefined ? 'blocked' : 'pass',
+            },
+            windows: { directPhysical: true, remoteDesktop: false, result: 'pass' },
           },
         }
       : {}),

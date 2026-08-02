@@ -1,0 +1,140 @@
+{
+  "schemaVersion": "mk006d-presentation-v1",
+  "version": "mk006d-presentation-1.0.0",
+  "cues": {
+    "impact-light": {
+      "vfxId": "meridian-impact-light",
+      "audioId": "impact.light",
+      "priority": 60,
+      "lifetimeMs": 150,
+      "maxConcurrent": 4,
+      "hitStopMs": 42,
+      "shakeMeters": 0.035,
+      "shakeMs": 55,
+      "shape": "radial-lines"
+    },
+    "impact-heavy": {
+      "vfxId": "meridian-impact-heavy",
+      "audioId": "impact.heavy",
+      "priority": 70,
+      "lifetimeMs": 210,
+      "maxConcurrent": 3,
+      "hitStopMs": 70,
+      "shakeMeters": 0.08,
+      "shakeMs": 90,
+      "shape": "directional-shards"
+    },
+    "block": {
+      "vfxId": "meridian-block",
+      "audioId": "impact.blocked",
+      "priority": 75,
+      "lifetimeMs": 170,
+      "maxConcurrent": 3,
+      "hitStopMs": 36,
+      "shakeMeters": 0.025,
+      "shakeMs": 45,
+      "shape": "closed-ring"
+    },
+    "guard-break": {
+      "vfxId": "meridian-guard-break",
+      "audioId": "impact.guard-break",
+      "priority": 85,
+      "lifetimeMs": 250,
+      "maxConcurrent": 2,
+      "hitStopMs": 58,
+      "shakeMeters": 0.06,
+      "shakeMs": 80,
+      "shape": "fractured-ring"
+    },
+    "countdown": {
+      "vfxId": "meridian-countdown",
+      "audioId": "match.countdown",
+      "priority": 40,
+      "lifetimeMs": 180,
+      "maxConcurrent": 1,
+      "hitStopMs": 0,
+      "shakeMeters": 0,
+      "shakeMs": 0,
+      "shape": "floor-pulse"
+    },
+    "fight": {
+      "vfxId": "meridian-fight",
+      "audioId": "match.fight",
+      "priority": 65,
+      "lifetimeMs": 240,
+      "maxConcurrent": 1,
+      "hitStopMs": 0,
+      "shakeMeters": 0,
+      "shakeMs": 0,
+      "shape": "meridian-sweep"
+    },
+    "ko": {
+      "vfxId": "meridian-ko",
+      "audioId": "match.ko",
+      "priority": 100,
+      "lifetimeMs": 260,
+      "maxConcurrent": 1,
+      "hitStopMs": 70,
+      "shakeMeters": 0.08,
+      "shakeMs": 90,
+      "shape": "terminal-burst"
+    },
+    "round-result": {
+      "vfxId": "meridian-round-result",
+      "audioId": "match.round-result",
+      "priority": 80,
+      "lifetimeMs": 240,
+      "maxConcurrent": 1,
+      "hitStopMs": 0,
+      "shakeMeters": 0,
+      "shakeMs": 0,
+      "shape": "stage-dim"
+    },
+    "victory": {
+      "vfxId": "meridian-victory",
+      "audioId": "match.victory",
+      "priority": 90,
+      "lifetimeMs": 260,
+      "maxConcurrent": 1,
+      "hitStopMs": 0,
+      "shakeMeters": 0,
+      "shakeMs": 0,
+      "shape": "ascending-bars"
+    },
+    "defeat": {
+      "vfxId": "meridian-defeat",
+      "audioId": "match.defeat",
+      "priority": 90,
+      "lifetimeMs": 260,
+      "maxConcurrent": 1,
+      "hitStopMs": 0,
+      "shakeMeters": 0,
+      "shakeMs": 0,
+      "shape": "descending-bars"
+    },
+    "reset": {
+      "vfxId": "meridian-reset",
+      "audioId": null,
+      "priority": 95,
+      "lifetimeMs": 0,
+      "maxConcurrent": 1,
+      "hitStopMs": 0,
+      "shakeMeters": 0,
+      "shakeMs": 0,
+      "shape": "clear"
+    }
+  },
+  "accents": {
+    "aster-rime": "frost",
+    "kestrel-vale": "flame",
+    "orun-coil": "storm",
+    "sena-gale": "blade"
+  },
+  "budgets": {
+    "maxConcurrentEffects": 8,
+    "maxLiveParticles": 256,
+    "maxHitStopMs": 70,
+    "maxShakeMeters": 0.08,
+    "maxShakeMs": 90
+  }
+}

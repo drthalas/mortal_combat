@@ -50,7 +50,7 @@ describe('shared core boundary', () => {
   });
 });
 
-describe('MK-005/MK-006A/MK-006B/MK-006C scope boundary', () => {
+describe('MK-005 through MK-006D scope boundary', () => {
   it('adds no unreviewed runtime dependency and permits only the declared fighter binaries', () => {
     const repositoryRoot = join(import.meta.dirname, '../..');
     const manifests = [
@@ -108,7 +108,7 @@ describe('MK-005/MK-006A/MK-006B/MK-006C scope boundary', () => {
     }
   });
 
-  it('keeps MK-006C free of dependency, deployment, protected-roster, and heavy-binary drift', () => {
+  it('keeps MK-006D free of dependency, deployment, protected-roster, and binary drift', () => {
     const repositoryRoot = join(import.meta.dirname, '../..');
     const changed = execFileSync('git', ['status', '--porcelain=v1', '--untracked-files=all'], {
       cwd: repositoryRoot,
@@ -132,8 +132,8 @@ describe('MK-005/MK-006A/MK-006B/MK-006C scope boundary', () => {
         /(?:sub[-_ ]?zero|scorpion|raiden|kitana|fatality|gore|dismember)/iu.test(path),
       ),
     ).toEqual([]);
-    expect(changed.filter((path) => /\.(?:glb|blend|png|jpe?g|webp|mp4)$/iu.test(path))).toEqual(
-      [],
-    );
+    expect(
+      changed.filter((path) => /\.(?:glb|blend|png|jpe?g|webp|mp4|mp3|wav|ogg)$/iu.test(path)),
+    ).toEqual([]);
   });
 });

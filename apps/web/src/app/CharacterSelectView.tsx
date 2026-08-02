@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type Dispatch } from 'react';
 
 import type { PaletteId } from '@mk/protocol';
+import type { AudioCueId } from '../audio/audio-definition.js';
 
 import type {
   CharacterPreviewScene,
@@ -18,6 +19,7 @@ interface CharacterSelectViewProps {
   readonly state: CharacterSelectState;
   readonly dispatch: Dispatch<CharacterSelectAction>;
   readonly onContinue: () => void;
+  readonly onAudioCue: (cueId: AudioCueId) => void;
 }
 
 export function CharacterSelectView({
@@ -25,6 +27,7 @@ export function CharacterSelectView({
   state,
   dispatch,
   onContinue,
+  onAudioCue,
 }: CharacterSelectViewProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const previewRef = useRef<CharacterPreviewScene | undefined>(undefined);
@@ -77,8 +80,10 @@ export function CharacterSelectView({
     });
   }, [state.browsing.fighterId, state.browsing.paletteId]);
 
-  const choosePalette = (paletteId: PaletteId): void =>
+  const choosePalette = (paletteId: PaletteId): void => {
+    onAudioCue('ui.navigate');
     dispatch({ type: 'browse_palette', paletteId });
+  };
   const currentConfirmed =
     state.confirmed?.fighterId === state.browsing.fighterId &&
     state.confirmed.paletteId === state.browsing.paletteId;
@@ -87,7 +92,7 @@ export function CharacterSelectView({
     <section className="character-select" aria-label="Выбор бойца">
       <header className="select-heading">
         <div>
-          <span className="eyebrow">MK-006C · LOCAL ROSTER</span>
+          <span className="eyebrow">MK-006D · LOCAL MVP ROSTER</span>
           <h2>Выберите бойца</h2>
         </div>
         <span className={`selection-state selection-${state.phase}`}>
@@ -103,7 +108,10 @@ export function CharacterSelectView({
             key={fighter.fighterId}
             className={`fighter-card ${fighter.fighterId === selected.fighterId ? 'selected' : ''}`}
             aria-pressed={fighter.fighterId === selected.fighterId}
-            onClick={() => dispatch({ type: 'browse_fighter', fighterId: fighter.fighterId })}
+            onClick={() => {
+              onAudioCue('ui.navigate');
+              dispatch({ type: 'browse_fighter', fighterId: fighter.fighterId });
+            }}
           >
             <span className="fighter-index">0{index + 1}</span>
             <strong>{fighter.displayName}</strong>
@@ -162,14 +170,23 @@ export function CharacterSelectView({
       <footer className="select-actions">
         <span>4 original fighters · 2 variants each · shared original rig</span>
         <div>
-          <button type="button" onClick={() => dispatch({ type: 'confirm' })}>
+          <button
+            type="button"
+            onClick={() => {
+              onAudioCue('ui.confirm');
+              dispatch({ type: 'confirm' });
+            }}
+          >
             {currentConfirmed ? 'Выбор подтверждён' : 'Подтвердить бойца'}
           </button>
           <button
             type="button"
             className="secondary"
             disabled={!currentConfirmed}
-            onClick={onContinue}
+            onClick={() => {
+              onAudioCue('ui.confirm');
+              onContinue();
+            }}
           >
             К комнатам
           </button>

@@ -2,7 +2,7 @@
 
 **Feature**: `001-product-vision-gdd`
 
-**As of**: 2026-08-01
+**As of**: 2026-08-02
 
 **Status**: Living decision queue. `OQ-001` is resolved. ALE-337 partially resolves `OQ-002` through `OQ-005`; remaining questions are narrower and do not change the recorded Accepted / Frozen baseline until Owner answers in Linear.
 
@@ -116,6 +116,8 @@ The specification and GDD can proceed because every remaining gap is isolated as
 
 **Recommended**: Accept as a graybox hypothesis, not a final art layout.
 
+**MK-006D evidence boundary**: Broken Meridian now has an original production-oriented local-MVP visual rendition, but it deliberately stays on the existing flat `16 m × 10 m` authoritative footprint and adds no colliding obstacle or elevation. This proves lighting, landmarks, visible boundaries, camera readability, fallback, VFX/audio integration, and budgets; it does not silently accept the broader proposed footprint, ramps, galleries, or future team-mode geometry.
+
 **Impact**: Movement pace, attack ranges, camera behavior, performance, and future team-mode capacity.
 
 ### OQ-015 — Asset storage after the local roster proof
@@ -125,6 +127,8 @@ The specification and GDD can proceed because every remaining gap is isolated as
 **Question**: Before the next unique heavy roster source is authored, which authorized remote/versioned asset transport should replace the nearly exhausted regular-Git budget while preserving logical keys, checksums, provenance, reproducible builds, review access, backup, and runtime fallback?
 
 **Recommended**: Decide the transport and access/recovery workflow as a dedicated storage phase before another unique fighter binary. Keep the MK-006C local manifest contract stable so migration changes transport rather than fighter IDs or loader semantics.
+
+**MK-006D update**: The arena and audio packages are generated from tracked code/recipes and add zero heavy entries and zero regular-Git binary bytes. The existing Kestrel primary/backup contract remains valid, but this does not resolve remote recovery or authorize the next unique heavy fighter.
 
 **Impact**: Source/runtime backup, collaboration, CI/build reproducibility, review evidence, disaster recovery, future CDN/runtime URLs, cost, and secrets management.
 

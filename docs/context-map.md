@@ -119,7 +119,25 @@
 - `specs/007-camera-roster-mvp/traceability.md` — ALE-344 FR/SC/files → implementation/evidence status
 - `specs/007-camera-roster-mvp/known-limitations.md` — shared-source, Screen Sharing/CDP, warm-up и deferred-scope limitations
 
-## Реализованные зоны MK-004/MK-005/MK-006A/MK-006B/MK-006C
+### Активная спецификация local MVP polish
+
+- `specs/008-local-mvp-polish/spec.md` — ALE-347 scope, authority, physical evidence и stop gates
+- `specs/008-local-mvp-polish/plan.md` — procedural arena/VFX/audio/UI/animation/evidence implementation plan
+- `specs/008-local-mvp-polish/tasks.md` — dependency-ordered implementation и post-acceptance publication gates
+- `specs/008-local-mvp-polish/arena-design.md` — Broken Meridian bounds, layers, lighting, fallback и budgets
+- `specs/008-local-mvp-polish/vfx-map.md` — authoritative event/phase → bounded VFX identities
+- `specs/008-local-mvp-polish/audio-map.md` — original synthesis recipes, buses, unlock и silence fallback
+- `specs/008-local-mvp-polish/presentation-polish.md` — UI/settings/readiness/transition policy
+- `specs/008-local-mvp-polish/local-asset-storage.md` — inherited primary/backup policy и zero-binary extension
+- `specs/008-local-mvp-polish/contracts/local-mvp-presentation.md` — runtime manifest/identity/settings/evidence contract
+- `specs/008-local-mvp-polish/test-report.md` — automated, LAN, direct physical and Owner verdict record
+- `specs/008-local-mvp-polish/traceability.md` — ALE-347 requirements → implementation/checks/evidence
+- `specs/008-local-mvp-polish/known-limitations.md` — explicit deferred scope and physical-verdict boundary
+- `apps/web/public/assets/arena/`, `apps/web/public/assets/presentation/`, `apps/web/public/assets/audio/` — text-only runtime manifests
+- `assets/arena/`, `assets/audio/`, `assets/local/mk006d-local-assets.json` — provenance and local-storage metadata
+- `docs/decisions/ADR-0009-local-mvp-presentation-pipeline.md` — authority/content/storage decision
+
+## Реализованные зоны MK-004/MK-005/MK-006A/MK-006B/MK-006C/MK-006D
 
 MK-004 создал минимальные runtime-зоны primitive two-client slice; MK-005 развивает те же границы без смены стека:
 
@@ -133,7 +151,9 @@ MK-004 создал минимальные runtime-зоны primitive two-client
 - Original technical-art source/provenance/renders: `assets/fighters/prototype-vanguard/`
 - First roster-quality source/provenance/renders/evidence: `assets/fighters/kestrel-vale/`
 - Presentation-only fighter manifest/cache/animation/fallback: `apps/web/src/game/`
+- Original deterministic audio runtime: `apps/web/src/audio/`
+- Local-MVP procedural arena/presentation manifests and validators: `apps/web/public/assets/{arena,presentation,audio}/`, `tools/assets/validate-mvp-assets.mjs`
 
-Реализованы минимальный light/heavy/block 1×1 loop, оригинальный replaceable test-fighter pipeline, один roster-quality fighter proof и MK-006C local roster/select slice. MK-006C включает принятый exact-canvas Pointer Lock, relative-only mouse look, camera-relative W/S/A/D, captured combat mapping, bounded server attack-facing intent, velocity-driven animation remediation, четыре original definitions (Aster Rime, Kestrel Vale, Orun Coil, Sena Gale), две palettes, mirror markers, pre-room selection, bounded authoritative profiles и local primary/backup asset verifier.
+Реализованы минимальный light/heavy/block 1×1 loop, оригинальный replaceable test-fighter pipeline, один roster-quality fighter proof, MK-006C local roster/select slice и MK-006D local-MVP presentation layer. MK-006D добавляет procedural Broken Meridian, lighting/environment/fallback, authoritative effect/audio identities, original deterministic PCM synthesis, UI/settings polish, bounded animation transitions, frame/asset telemetry и zero-binary provenance/storage gates без изменения server authority.
 
-Четыре unique production source models, canonical first-family Railway content mapping/kits, special moves, Energy, combos, production arena/content, full VFX/audio, remote asset transport, persistence и Railway deployment по-прежнему не реализованы. Наличие runtime-путей не означает deployed architecture.
+Четыре unique production source models и final kits, canonical first-family Railway mapping, special moves, Energy, combos, расширенная OQ-011 arena geometry/verticality, remote asset transport/recovery, persistence и Railway/Cloudflare deployment по-прежнему не реализованы. Наличие runtime-путей не означает deployed architecture. Direct physical MacBook/Windows Owner verdict для MK-006D пройден; модели/silhouettes, locomotion/attack/hit animations, arena art и полноценная лёгкая музыка остаются явным carry-over.

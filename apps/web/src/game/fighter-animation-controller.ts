@@ -4,7 +4,7 @@ import type { ParticipantSnapshot } from '@mk/protocol';
 import type { FighterAssetManifest, FighterSemantic } from './fighter-definition.js';
 
 export interface FighterPresentationCue {
-  readonly semantic: 'blockedHit' | 'hitLeft' | 'hitRight' | 'reset';
+  readonly semantic: 'blockedHit' | 'guardBreakHit' | 'hitLeft' | 'hitRight' | 'reset';
   readonly eventSequence: number;
   readonly expiresAtTick: number;
   readonly actorParticipantId?: string;
@@ -60,11 +60,12 @@ export function selectFighterCue(
   input: FighterAnimationInput,
   previous?: FighterSemantic,
 ): FighterSemantic {
-  if (input.outcome !== undefined) return input.outcome;
   const presentationCue = activePresentationCue(input);
   if (presentationCue?.semantic === 'reset') return 'reset';
   if (input.action.type === 'knocked_out') return 'knockout';
-  if (input.action.type === 'guard_break') return 'guardBreak';
+  if (input.outcome !== undefined) return input.outcome;
+  if (input.action.type === 'guard_break' || presentationCue?.semantic === 'guardBreakHit')
+    return 'guardBreak';
   if (presentationCue !== undefined) return presentationCue.semantic;
   if (input.action.type === 'attacking') return input.action.attack === 'heavy' ? 'heavy' : 'light';
   if (input.action.type === 'blocking') return 'block';
@@ -106,6 +107,7 @@ function oneShotIdentity(
   semantic: FighterSemantic,
 ): number | undefined {
   const cue = activePresentationCue(input);
+  if (cue?.semantic === 'guardBreakHit' && semantic === 'guardBreak') return cue.eventSequence;
   if (cue?.semantic === semantic) return cue.eventSequence;
   if (input.action.type === 'attacking' && semantic === input.action.attack) {
     return input.action.startedAtTick;
@@ -133,6 +135,7 @@ export class FighterAnimationController {
   private currentPlaybackRate = 1;
   private holdUntilMs = 0;
   private playbackHeld = false;
+  private knockoutStartedAtTick: number | undefined;
 
   public constructor(
     animationGroups: readonly AnimationGroup[],
@@ -166,7 +169,15 @@ export class FighterAnimationController {
   }
 
   public apply(input: FighterAnimationInput): void {
-    const semantic = selectFighterCue(input, this.semantic);
+    let semantic = selectFighterCue(input, this.semantic);
+    if (input.action.type === 'knocked_out') {
+      this.knockoutStartedAtTick ??= input.serverTick;
+      if (input.outcome !== undefined && input.serverTick - this.knockoutStartedAtTick >= 30) {
+        semantic = input.outcome;
+      }
+    } else {
+      this.knockoutStartedAtTick = undefined;
+    }
     const selectedCueSequence = oneShotIdentity(input, semantic);
     this.desiredPlaybackRate = locomotionPlaybackRate(semantic, input.velocity, input.moveSpeed);
     if (!translationalSemantics.has(semantic)) this.currentPlaybackRate = 1;
@@ -222,7 +233,8 @@ export class FighterAnimationController {
     const transition = this.transition;
     if (transition === undefined) return;
     transition.elapsedSeconds += clampedDelta;
-    const progress = Math.min(1, transition.elapsedSeconds / transition.durationSeconds);
+    const linearProgress = Math.min(1, transition.elapsedSeconds / transition.durationSeconds);
+    const progress = linearProgress * linearProgress * (3 - 2 * linearProgress);
     for (const group of new Set(this.groups.values())) {
       const start = transition.startingWeights.get(group) ?? 0;
       const target = group === transition.next ? 1 : 0;
@@ -230,7 +242,7 @@ export class FighterAnimationController {
       group.setWeightForAllAnimatables(weight);
       this.weights.set(group, weight);
     }
-    if (progress === 1) {
+    if (linearProgress === 1) {
       for (const group of new Set(this.groups.values())) {
         if (group !== transition.next) group.stop();
       }
@@ -250,5 +262,6 @@ export class FighterAnimationController {
     this.playbackHeld = false;
     this.desiredPlaybackRate = 1;
     this.currentPlaybackRate = 1;
+    this.knockoutStartedAtTick = undefined;
   }
 }

@@ -48,7 +48,7 @@ function fakeClips(): FighterAssetManifest['clips'] {
 }
 
 describe('fighter animation cue selection', () => {
-  it('prioritizes terminal outcome, reset, KO, guard break, directional hit, attack, and block', () => {
+  it('prioritizes reset, KO readability, terminal outcome, guard break, directional hit, attack, and block', () => {
     expect(
       selectFighterCue(
         input({
@@ -63,7 +63,7 @@ describe('fighter animation cue selection', () => {
           },
         }),
       ),
-    ).toBe('victory');
+    ).toBe('knockout');
     expect(
       selectFighterCue(
         input({
@@ -233,5 +233,37 @@ describe('fighter animation cue selection', () => {
     controller.apply(input({ action: { ...attack, phase: 'active' } }));
     controller.apply(input({ action: { ...attack, startedAtTick: 240 } }));
     expect(starts.get('KV_light')).toBe(2);
+  });
+
+  it('holds KO before the authoritative victory/defeat pose and eases the transition', () => {
+    const clips = fakeClips();
+    const starts = new Map<string, number>();
+    const groups = fighterSemantics.map((semantic) => {
+      const name = `KV_${semantic}`;
+      return {
+        name,
+        enableBlending: false,
+        blendingSpeed: 0,
+        speedRatio: 1,
+        start: () => starts.set(name, (starts.get(name) ?? 0) + 1),
+        stop: () => undefined,
+        setWeightForAllAnimatables: () => undefined,
+      } as unknown as AnimationGroup;
+    });
+    const controller = new FighterAnimationController(groups, clips);
+    controller.apply(
+      input({ serverTick: 300, action: { type: 'knocked_out', atTick: 300 }, outcome: 'defeat' }),
+    );
+    expect(controller.activeSemantic).toBe('knockout');
+    controller.apply(
+      input({ serverTick: 329, action: { type: 'knocked_out', atTick: 300 }, outcome: 'defeat' }),
+    );
+    expect(controller.activeSemantic).toBe('knockout');
+    controller.apply(
+      input({ serverTick: 330, action: { type: 'knocked_out', atTick: 300 }, outcome: 'defeat' }),
+    );
+    expect(controller.activeSemantic).toBe('defeat');
+    expect(starts.get('KV_knockout')).toBe(1);
+    expect(starts.get('KV_defeat')).toBe(1);
   });
 });

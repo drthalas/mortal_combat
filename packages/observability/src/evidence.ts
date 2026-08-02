@@ -256,8 +256,109 @@ export interface RosterMvpEvidence {
   readonly result: 'pass' | 'fail' | 'blocked';
 }
 
+export interface LocalMvpEvidence {
+  readonly arena: {
+    readonly arenaId: 'broken-meridian';
+    readonly version: string;
+    readonly manifestSha256: string;
+    readonly runtimeBytes: 0;
+    readonly meshCount: number;
+    readonly materialCount: number;
+    readonly drawCalls: number;
+    readonly triangles: number;
+    readonly estimatedGpuBytes: number;
+    readonly boundaryMismatches: 0;
+    readonly decorativeCollisions: 0;
+    readonly fallbackSmoke: 'pass' | 'fail';
+  };
+  readonly presentation: {
+    readonly version: string;
+    readonly requiredRolesSeen: readonly string[];
+    readonly authoritativeIdentities: number;
+    readonly duplicateEmissions: 0;
+    readonly suppressedRepeats: number;
+    readonly maxHitStopMs: number;
+    readonly maxCameraShakeMeters: number;
+    readonly maxConcurrentEffects: number;
+    readonly result: 'pass' | 'fail';
+  };
+  readonly audio: {
+    readonly packageId: 'broken-meridian-original-audio';
+    readonly version: string;
+    readonly cueCount: 15;
+    readonly encodedGitBytes: 0;
+    readonly decodedBytes: number;
+    readonly unlockState: 'ready' | 'locked' | 'suspended' | 'failed';
+    readonly played: number;
+    readonly duplicateEmissions: 0;
+    readonly fallbackSmoke: 'pass' | 'fail';
+    readonly result: 'pass' | 'fail';
+  };
+  readonly settings: {
+    readonly sensitivity: boolean;
+    readonly cameraShake: boolean;
+    readonly masterVolume: boolean;
+    readonly musicVolume: boolean;
+    readonly sfxVolume: boolean;
+    readonly mute: boolean;
+    readonly malformedValuesClamped: boolean;
+    readonly result: 'pass' | 'fail';
+  };
+  readonly performance: readonly {
+    readonly device: string;
+    readonly medianFps: number;
+    readonly minimumFps: number;
+    readonly frameTimeP95Ms: number;
+    readonly frameTimeP99Ms: number;
+    readonly longestBelow30Ms: number;
+    readonly loadMs: number;
+    readonly graphicsPath: 'webgpu' | 'webgl2';
+  }[];
+  readonly physicalRoutes: {
+    readonly macBook: {
+      readonly directPhysical: boolean;
+      readonly browser: string;
+      readonly remoteDesktop: false;
+      readonly result: 'pass' | 'fail' | 'blocked';
+    };
+    readonly windows: {
+      readonly directPhysical: boolean;
+      readonly browser: string;
+      readonly remoteDesktop: false;
+      readonly result: 'pass' | 'fail' | 'blocked';
+    };
+  };
+  readonly lifecycle: {
+    readonly allFourFighters: boolean;
+    readonly bothPaletteFamilies: boolean;
+    readonly mirror: boolean;
+    readonly bestOfThree: boolean;
+    readonly rematch: boolean;
+    readonly reconnect: boolean;
+    readonly returnToSelect: boolean;
+    readonly eventMismatch: 0;
+    readonly resourceMismatch: 0;
+    readonly resultMismatch: 0;
+    readonly result: 'pass' | 'fail' | 'blocked';
+  };
+  readonly storage: {
+    readonly inheritedPolicyVersion: 'mk006c-local-v1';
+    readonly primaryValid: boolean;
+    readonly backupValid: boolean;
+    readonly newHeavyEntries: 0;
+    readonly newRegularGitBinaryBytes: 0;
+    readonly result: 'pass' | 'fail';
+  };
+  readonly ownerVerdict: {
+    readonly verdict: 'accepted' | 'needs-fix' | 'blocked' | 'pending';
+    readonly findings: readonly string[];
+  };
+  readonly externalScreenshots: readonly string[];
+  readonly result: 'pass' | 'fail' | 'blocked';
+}
+
 export interface EvidenceRecord {
-  readonly feature: 'MK-004' | 'MK-005' | 'MK-006A' | 'MK-006B' | 'MK-006C';
+  readonly feature: 'MK-004' | 'MK-005' | 'MK-006A' | 'MK-006B' | 'MK-006C' | 'MK-006D';
   readonly build: string;
   readonly protocolVersion: number;
   readonly configIdentity: string;
@@ -272,6 +373,7 @@ export interface EvidenceRecord {
   readonly fighterAsset?: FighterAssetEvidence;
   readonly pointerLock?: PointerLockEvidence;
   readonly rosterMvp?: RosterMvpEvidence;
+  readonly localMvp?: LocalMvpEvidence;
   readonly windowsRoute?: WindowsEvidenceRoute;
   readonly result: 'pass' | 'fail' | 'blocked';
   readonly deviations: readonly string[];

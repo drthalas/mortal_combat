@@ -17,7 +17,9 @@
     "recordedAt"
   ],
   "properties": {
-    "feature": { "enum": ["MK-004", "MK-005", "MK-006A", "MK-006B", "MK-006C"] },
+    "feature": {
+      "enum": ["MK-004", "MK-005", "MK-006A", "MK-006B", "MK-006C", "MK-006D"]
+    },
     "build": { "type": "string", "minLength": 1 },
     "protocolVersion": { "type": "integer", "minimum": 1 },
     "configIdentity": { "type": "string", "minLength": 1 },
@@ -322,6 +324,255 @@
         "result": { "enum": ["pass", "fail", "blocked"] }
       }
     },
+    "localMvp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "arena",
+        "presentation",
+        "audio",
+        "settings",
+        "performance",
+        "physicalRoutes",
+        "lifecycle",
+        "storage",
+        "ownerVerdict",
+        "externalScreenshots",
+        "result"
+      ],
+      "properties": {
+        "arena": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "arenaId",
+            "version",
+            "manifestSha256",
+            "runtimeBytes",
+            "meshCount",
+            "materialCount",
+            "drawCalls",
+            "triangles",
+            "estimatedGpuBytes",
+            "boundaryMismatches",
+            "decorativeCollisions",
+            "fallbackSmoke"
+          ],
+          "properties": {
+            "arenaId": { "const": "broken-meridian" },
+            "version": { "type": "string", "minLength": 1 },
+            "manifestSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+            "runtimeBytes": { "const": 0 },
+            "meshCount": { "type": "integer", "minimum": 1, "maximum": 80 },
+            "materialCount": { "type": "integer", "minimum": 1, "maximum": 16 },
+            "drawCalls": { "type": "integer", "minimum": 1, "maximum": 100 },
+            "triangles": { "type": "integer", "minimum": 1, "maximum": 150000 },
+            "estimatedGpuBytes": { "type": "integer", "minimum": 1, "maximum": 33554432 },
+            "boundaryMismatches": { "const": 0 },
+            "decorativeCollisions": { "const": 0 },
+            "fallbackSmoke": { "enum": ["pass", "fail"] }
+          }
+        },
+        "presentation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "version",
+            "requiredRolesSeen",
+            "authoritativeIdentities",
+            "duplicateEmissions",
+            "suppressedRepeats",
+            "maxHitStopMs",
+            "maxCameraShakeMeters",
+            "maxConcurrentEffects",
+            "result"
+          ],
+          "properties": {
+            "version": { "type": "string", "minLength": 1 },
+            "requiredRolesSeen": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "impact-light",
+                  "impact-heavy",
+                  "block",
+                  "guard-break",
+                  "countdown",
+                  "fight",
+                  "ko",
+                  "round-result",
+                  "victory",
+                  "defeat",
+                  "reset"
+                ]
+              }
+            },
+            "authoritativeIdentities": { "type": "integer", "minimum": 0 },
+            "duplicateEmissions": { "const": 0 },
+            "suppressedRepeats": { "type": "integer", "minimum": 0 },
+            "maxHitStopMs": { "type": "number", "minimum": 0, "maximum": 70 },
+            "maxCameraShakeMeters": { "type": "number", "minimum": 0, "maximum": 0.08 },
+            "maxConcurrentEffects": { "type": "integer", "minimum": 0, "maximum": 8 },
+            "result": { "enum": ["pass", "fail"] }
+          }
+        },
+        "audio": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "packageId",
+            "version",
+            "cueCount",
+            "encodedGitBytes",
+            "decodedBytes",
+            "unlockState",
+            "played",
+            "duplicateEmissions",
+            "fallbackSmoke",
+            "result"
+          ],
+          "properties": {
+            "packageId": { "const": "broken-meridian-original-audio" },
+            "version": { "type": "string", "minLength": 1 },
+            "cueCount": { "const": 15 },
+            "encodedGitBytes": { "const": 0 },
+            "decodedBytes": { "type": "integer", "minimum": 1, "maximum": 8388608 },
+            "unlockState": { "enum": ["ready", "locked", "suspended", "failed"] },
+            "played": { "type": "integer", "minimum": 0 },
+            "duplicateEmissions": { "const": 0 },
+            "fallbackSmoke": { "enum": ["pass", "fail"] },
+            "result": { "enum": ["pass", "fail"] }
+          }
+        },
+        "settings": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "sensitivity",
+            "cameraShake",
+            "masterVolume",
+            "musicVolume",
+            "sfxVolume",
+            "mute",
+            "malformedValuesClamped",
+            "result"
+          ],
+          "properties": {
+            "sensitivity": { "type": "boolean" },
+            "cameraShake": { "type": "boolean" },
+            "masterVolume": { "type": "boolean" },
+            "musicVolume": { "type": "boolean" },
+            "sfxVolume": { "type": "boolean" },
+            "mute": { "type": "boolean" },
+            "malformedValuesClamped": { "type": "boolean" },
+            "result": { "enum": ["pass", "fail"] }
+          }
+        },
+        "performance": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "device",
+              "medianFps",
+              "minimumFps",
+              "frameTimeP95Ms",
+              "frameTimeP99Ms",
+              "longestBelow30Ms",
+              "loadMs",
+              "graphicsPath"
+            ],
+            "properties": {
+              "device": { "type": "string", "minLength": 1 },
+              "medianFps": { "type": "number", "minimum": 0 },
+              "minimumFps": { "type": "number", "minimum": 0 },
+              "frameTimeP95Ms": { "type": "number", "minimum": 0 },
+              "frameTimeP99Ms": { "type": "number", "minimum": 0 },
+              "longestBelow30Ms": { "type": "number", "minimum": 0, "maximum": 5000 },
+              "loadMs": { "type": "number", "minimum": 0, "maximum": 15000 },
+              "graphicsPath": { "enum": ["webgpu", "webgl2"] }
+            }
+          }
+        },
+        "physicalRoutes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["macBook", "windows"],
+          "properties": {
+            "macBook": { "$ref": "#/$defs/physicalRoute" },
+            "windows": { "$ref": "#/$defs/physicalRoute" }
+          }
+        },
+        "lifecycle": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "allFourFighters",
+            "bothPaletteFamilies",
+            "mirror",
+            "bestOfThree",
+            "rematch",
+            "reconnect",
+            "returnToSelect",
+            "eventMismatch",
+            "resourceMismatch",
+            "resultMismatch",
+            "result"
+          ],
+          "properties": {
+            "allFourFighters": { "type": "boolean" },
+            "bothPaletteFamilies": { "type": "boolean" },
+            "mirror": { "type": "boolean" },
+            "bestOfThree": { "type": "boolean" },
+            "rematch": { "type": "boolean" },
+            "reconnect": { "type": "boolean" },
+            "returnToSelect": { "type": "boolean" },
+            "eventMismatch": { "const": 0 },
+            "resourceMismatch": { "const": 0 },
+            "resultMismatch": { "const": 0 },
+            "result": { "enum": ["pass", "fail", "blocked"] }
+          }
+        },
+        "storage": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "inheritedPolicyVersion",
+            "primaryValid",
+            "backupValid",
+            "newHeavyEntries",
+            "newRegularGitBinaryBytes",
+            "result"
+          ],
+          "properties": {
+            "inheritedPolicyVersion": { "const": "mk006c-local-v1" },
+            "primaryValid": { "type": "boolean" },
+            "backupValid": { "type": "boolean" },
+            "newHeavyEntries": { "const": 0 },
+            "newRegularGitBinaryBytes": { "const": 0 },
+            "result": { "enum": ["pass", "fail"] }
+          }
+        },
+        "ownerVerdict": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["verdict", "findings"],
+          "properties": {
+            "verdict": { "enum": ["accepted", "needs-fix", "blocked", "pending"] },
+            "findings": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "externalScreenshots": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^evidence/mk006d/" }
+        },
+        "result": { "enum": ["pass", "fail", "blocked"] }
+      }
+    },
     "fighterAsset": {
       "type": "object",
       "additionalProperties": false,
@@ -574,6 +825,33 @@
           "windowsRoute"
         ]
       }
+    },
+    {
+      "if": { "properties": { "feature": { "const": "MK-006D" } } },
+      "then": {
+        "required": [
+          "controls",
+          "combat",
+          "phases",
+          "reconnect",
+          "pointerLock",
+          "rosterMvp",
+          "localMvp"
+        ]
+      }
     }
-  ]
+  ],
+  "$defs": {
+    "physicalRoute": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["directPhysical", "browser", "remoteDesktop", "result"],
+      "properties": {
+        "directPhysical": { "type": "boolean" },
+        "browser": { "type": "string", "minLength": 1 },
+        "remoteDesktop": { "const": false },
+        "result": { "enum": ["pass", "fail", "blocked"] }
+      }
+    }
+  }
 }
